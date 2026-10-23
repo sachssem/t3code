@@ -414,6 +414,21 @@ const refuseOptionLikeRefName = (operation: string, cwd: string, refName: string
       )
     : Effect.void;
 
+/**
+ * The paths `git check-attr -z linguist-generated` reports as generated. Its output is
+ * `<path>\0<attribute>\0<value>\0` per path; `set` and `true` mean generated, the way GitHub reads
+ * the attribute, and `unset`, `false` or `unspecified` mean it is not.
+ */
+export function parseGeneratedCheckAttr(stdout: string): string[] {
+  const fields = stdout.split("\0");
+  const generated: string[] = [];
+  for (let at = 0; at + 2 < fields.length; at += 3) {
+    const value = fields[at + 2];
+    if (value === "set" || value === "true") generated.push(fields[at]!);
+  }
+  return generated;
+}
+
 function sanitizeRemoteName(value: string): string {
   const sanitized = value
     .trim()
@@ -2217,6 +2232,30 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       ? yield* readCurrentBranch("GitVcsDriver.review.currentBranch", cwd)
       : null;
     return { worktreeRoot: repository.worktreeRoot, currentBranch };
+  });
+
+  const readGeneratedPathsAtRoot = Effect.fn("GitVcsDriver.readGeneratedPathsAtRoot")(function* (
+    root: string,
+    relativePaths: ReadonlyArray<string>,
+  ) {
+    const unique = [...new Set(relativePaths)];
+    if (unique.length === 0) return [];
+    // Read in one batch so nested attributes and local overrides apply without a stale cache.
+    const stdin = `${unique.join("\0")}\0`;
+    const result = yield* executeGit(
+      "GitVcsDriver.readGeneratedPaths",
+      root,
+      ["check-attr", "-z", "--stdin", "linguist-generated"],
+      { stdin, timeoutMs: 20_000, maxOutputBytes: Buffer.byteLength(stdin) + unique.length * 64 },
+    );
+    return parseGeneratedCheckAttr(result.stdout);
+  });
+  const readGeneratedPaths: GitVcsDriver.GitVcsDriver["Service"]["readGeneratedPaths"] = Effect.fn(
+    "GitVcsDriver.readGeneratedPaths",
+  )(function* (cwd, relativePaths) {
+    if (relativePaths.length === 0) return [];
+    const root = (yield* resolveRepositoryPaths(cwd))?.worktreeRoot;
+    return root ? yield* readGeneratedPathsAtRoot(root, relativePaths) : [];
   });
 
   const defaultBranchCache = yield* Cache.makeWith(
@@ -5446,6 +5485,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       readonly expiresAt: number;
       readonly repository: { readonly worktreeRoot: string; readonly currentBranch: string | null };
       readonly review: { readonly baseRef: string | null; readonly mergeBase: string | null };
+      readonly generated: ReadonlySet<string>;
       readonly dirty: ReviewTrackedDiff;
       readonly base: ReviewTrackedDiff;
     }
@@ -5561,6 +5601,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
               { maxOutputBytes: patchLimit, appendTruncationMarker: true },
             );
       const diffHash = yield* hashDiff(patch.stdout, files);
+      const generatedPaths = yield* readGeneratedPathsAtRoot(
+        cwd,
+        files.map((file) => file.path),
+      ).pipe(Effect.orElseSucceed(() => []));
       return {
         cwd: input.cwd,
         generatedAt: yield* DateTime.now,
@@ -5574,6 +5618,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             headRef: commit.sha,
             diff: patch.stdout,
             files,
+            ...(generatedPaths.length === 0 ? {} : { generatedPaths }),
             diffHash,
             truncated: patch.stdoutTruncated,
             ...(input.metadataOnly && !input.file ? { patchesDeferred: true } : {}),
@@ -5689,6 +5734,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ref === null ? result : { ...result, files: undefined, stdoutTruncated: true };
       return [incomplete(dirtyRef, dirty), incomplete(review.mergeBase, base)] as const;
     }).pipe(Effect.scoped);
+    const generated =
+      tracked !== undefined && dirtyTrackedResult === tracked.dirty && baseResult === tracked.base
+        ? tracked.generated
+        : new Set(
+            yield* readGeneratedPathsAtRoot(
+              cwd,
+              [...(dirtyTrackedResult.files ?? []), ...(baseResult.files ?? [])].map(
+                (file) => file.path,
+              ),
+            ).pipe(Effect.orElseSucceed(() => [])),
+          );
     let completionToken: string | undefined;
     if (input.trackedOnly && reusesTracked && dirtyTrackedResult.files && baseResult.files) {
       completionToken = yield* random.uuidV4();
@@ -5697,6 +5753,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         expiresAt: (yield* Clock.currentTimeMillis) + REVIEW_TRACKED_PREVIEW_TTL_MS,
         repository,
         review,
+        generated,
         dirty: { ...dirtyTrackedResult, files: dirtyTrackedResult.files },
         base: { ...baseResult, files: baseResult.files },
       });
@@ -5714,6 +5771,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       hashDiff(baseDiff, baseFiles ?? []),
     ]);
 
+    const generatedPathsOf = (files: ReadonlyArray<ReviewDiffFileStat> | undefined) => {
+      const paths = (files ?? []).flatMap((file) => (generated.has(file.path) ? [file.path] : []));
+      return paths.length === 0 ? {} : { generatedPaths: paths };
+    };
     const sources: ReviewDiffPreviewSource[] = [
       {
         id: "working-tree",
@@ -5723,6 +5784,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         headRef: null,
         diff: dirtyDiff,
         ...(dirtyFiles === undefined ? {} : { files: dirtyFiles }),
+        ...generatedPathsOf(dirtyFiles),
         diffHash: dirtyDiffHash,
         truncated: dirtyTrackedResult.stdoutTruncated,
         ...(input.metadataOnly && !input.file && dirtyFiles !== undefined
@@ -5738,6 +5800,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ...(review.mergeBase === null ? {} : { mergeBase: review.mergeBase }),
         diff: baseDiff,
         ...(baseFiles === undefined ? {} : { files: baseFiles }),
+        ...generatedPathsOf(baseFiles),
         diffHash: baseDiffHash,
         truncated: baseResult.stdoutTruncated,
         ...(input.metadataOnly && !input.file && baseFiles !== undefined
@@ -7826,6 +7889,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     readRangeContext,
     getReviewBranchCommits,
     getReviewDiffPreview,
+    readGeneratedPaths,
     getReviewDiffFileContents,
     readConfigValue,
     readBranchBase,

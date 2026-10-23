@@ -17,6 +17,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { parseDiffFilePaths } from "@t3tools/source-control-core/server/diffFileRevisions";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { CHECKPOINT_DIFF_MAX_OUTPUT_BYTES } from "../vcs/VcsDriver.ts";
 import {
   checkpointRefForScopeOrdinal,
@@ -81,6 +83,7 @@ function buildTurnDiffResult(
   },
   diff: string,
   repositories?: ReadonlyArray<ThreadTurnRepositoryDiff>,
+  generatedPaths: ReadonlyArray<string> = [],
 ): OrchestrationGetTurnDiffResultType {
   return {
     threadId: input.threadId,
@@ -88,6 +91,7 @@ function buildTurnDiffResult(
     toTurnCount: input.toTurnCount,
     diff,
     ...(repositories === undefined ? {} : { repositories }),
+    ...(generatedPaths.length === 0 ? {} : { generatedPaths }),
   };
 }
 
@@ -120,8 +124,21 @@ export const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const checkpointStore = yield* CheckpointStore.CheckpointStore;
   const digest = yield* Digest.Digest;
+  const git = yield* GitVcsDriver.GitVcsDriver;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+
+  const generatedPathsFor = Effect.fn("CheckpointDiffQuery.generatedPathsFor")(function* (
+    cwd: string,
+    diff: string,
+  ) {
+    const paths = parseDiffFilePaths(diff).flatMap(({ oldPath, newPath }) => {
+      const filePath = newPath ?? oldPath;
+      return filePath === null ? [] : [filePath];
+    });
+    if (paths.length === 0) return [];
+    return yield* git.readGeneratedPaths(cwd, paths).pipe(Effect.orElseSucceed(() => []));
+  });
 
   interface Comparison {
     readonly cwd: string;
@@ -241,11 +258,13 @@ export const make = Effect.gen(function* () {
       );
       if (diff === "") continue;
       remainingBytes = Math.max(0, remainingBytes - Buffer.byteLength(diff));
+      const generatedPaths = yield* generatedPathsFor(scope.cwd, diff);
       repositories.push({
         name: scope.label ?? path.basename(scope.cwd),
         repositoryPath: scope.repositoryPath ?? scope.cwd,
         relativePath: path.relative(input.threadCwd, scope.cwd).split(path.sep).join("/"),
         diff,
+        ...(generatedPaths.length === 0 ? {} : { generatedPaths }),
       });
     }
     return repositories;
@@ -367,7 +386,8 @@ export const make = Effect.gen(function* () {
                 nested,
                 maxBytes: Math.max(0, CHECKPOINT_DIFF_MAX_OUTPUT_BYTES - Buffer.byteLength(diff)),
               });
-        const turnDiff = buildTurnDiffResult(input, diff, repositories);
+        const generatedPaths = yield* generatedPathsFor(toScope.cwd, diff);
+        const turnDiff = buildTurnDiffResult(input, diff, repositories, generatedPaths);
         if (!isTurnDiffResult(turnDiff)) {
           return yield* new CheckpointDiffResultInvalidError({
             operation,

@@ -30,6 +30,7 @@ export const ThreadTurnRepositoryDiff = Schema.Struct({
   relativePath: Schema.String,
   /** Paths are relative to the repository, as Git prints them. */
   diff: Schema.String,
+  generatedPaths: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ThreadTurnRepositoryDiff = typeof ThreadTurnRepositoryDiff.Type;
 
@@ -40,6 +41,7 @@ export const ThreadTurnDiff = TurnCountRange.mapFields(
     diff: Schema.String,
     /** Tracked repositories that changed in the range. Absent when the thread has none. */
     repositories: Schema.optionalKey(Schema.Array(ThreadTurnRepositoryDiff)),
+    generatedPaths: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   { unsafePreserveChecks: true },
 );

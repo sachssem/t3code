@@ -86,6 +86,7 @@ export const ReviewDiffPreviewSource = Schema.Struct({
   // Branch-range only; older servers omit it.
   mergeBase: Schema.optionalKey(ReviewMergeBase),
   diff: Schema.String,
+  generatedPaths: Schema.optionalKey(Schema.Array(Schema.String)),
   diffHash: TrimmedNonEmptyString,
   truncated: Schema.Boolean,
   patchesDeferred: Schema.optionalKey(Schema.Boolean),

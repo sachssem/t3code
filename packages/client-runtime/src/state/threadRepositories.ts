@@ -72,6 +72,7 @@ export interface TurnDiffSection {
   /** Empty for the thread's own folder. */
   readonly relativePath: string;
   readonly diff: string;
+  readonly generatedPaths?: ReadonlyArray<string>;
 }
 
 const ROOT_SECTION_KEY = ".";
@@ -325,6 +326,7 @@ export function repositoryFilePath(relativePath: string, filePath: string): stri
 export function turnDiffSections(
   diff: {
     readonly diff: string;
+    readonly generatedPaths?: ReadonlyArray<string> | undefined;
     readonly repositories?: ReadonlyArray<ThreadTurnRepositoryDiff> | undefined;
   },
   rootName: string,
@@ -339,6 +341,7 @@ export function turnDiffSections(
             repositoryPath: null,
             relativePath: "",
             diff: diff.diff,
+            ...(diff.generatedPaths === undefined ? {} : { generatedPaths: diff.generatedPaths }),
           },
         ];
   return [
@@ -353,6 +356,9 @@ export function turnDiffSections(
               repositoryPath: repository.repositoryPath,
               relativePath: repository.relativePath,
               diff: repository.diff,
+              ...(repository.generatedPaths === undefined
+                ? {}
+                : { generatedPaths: repository.generatedPaths }),
             },
           ],
     ),

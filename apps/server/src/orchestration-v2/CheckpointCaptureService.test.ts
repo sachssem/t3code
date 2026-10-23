@@ -1,3 +1,4 @@
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -1530,6 +1531,7 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
             Layer.mergeAll(
               layerNode,
               layerCheckpointStore,
+              GitVcsDriver.layer.pipe(Layer.provide(layerVcsProcess), Layer.provide(layerNode)),
               Layer.mock(ThreadManagement.ThreadManagementService)({
                 getCheckpointContext: (id) =>
                   projectionStore.getCheckpointContext(id).pipe(Effect.orDie),
