@@ -1,7 +1,14 @@
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, vi } from "@effect/vitest";
-import { CheckpointRef, CheckpointScopeId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  GitCommandError,
+  CheckpointRef,
+  CheckpointScopeId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -51,10 +58,14 @@ function layerFor(input: {
   readonly projection: Effect.Effect<ProjectionCheckpointContext, OrchestratorProjectionError>;
   readonly diffCheckpoints?: CheckpointStore.CheckpointStore["Service"]["diffCheckpoints"];
   readonly authoredPaths?: ReadonlySet<string>;
+  readonly readGeneratedPaths?: GitVcsDriver.GitVcsDriver["Service"]["readGeneratedPaths"];
 }) {
   return CheckpointDiffQuery.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        Layer.mock(GitVcsDriver.GitVcsDriver)({
+          readGeneratedPaths: input.readGeneratedPaths ?? (() => Effect.succeed([])),
+        }),
         Layer.mock(ThreadManagement.ThreadManagementService)({
           getCheckpointContext: () => input.projection,
         }),
@@ -262,23 +273,26 @@ it.effect("shares the turn and full-thread diff budget across real Git batches",
     const patchSizes: number[] = [];
     const query = yield* CheckpointDiffQuery.make.pipe(
       Effect.provide(
-        Layer.mock(ThreadManagement.ThreadManagementService)({
-          getCheckpointContext: () =>
-            Effect.succeed({
-              runs: [{ id: runId, ordinal: 1, status: "completed" }],
-              checkpointScopes: [{ id: scopeId, runId, kind: "root_run", cwd }],
-              checkpoints: [
-                {
-                  scopeId,
-                  runId,
-                  ordinalWithinScope: 1,
-                  appRunOrdinal: 1,
-                  status: "ready",
-                  ref: toCheckpointRef,
-                },
-              ],
-            }),
-        }),
+        Layer.mergeAll(
+          Layer.mock(GitVcsDriver.GitVcsDriver)({ readGeneratedPaths: () => Effect.succeed([]) }),
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            getCheckpointContext: () =>
+              Effect.succeed({
+                runs: [{ id: runId, ordinal: 1, status: "completed" }],
+                checkpointScopes: [{ id: scopeId, runId, kind: "root_run", cwd }],
+                checkpoints: [
+                  {
+                    scopeId,
+                    runId,
+                    ordinalWithinScope: 1,
+                    appRunOrdinal: 1,
+                    status: "ready",
+                    ref: toCheckpointRef,
+                  },
+                ],
+              }),
+          }),
+        ),
       ),
       Effect.provideService(CheckpointStore.CheckpointStore, {
         ...store,
@@ -358,11 +372,14 @@ it.effect("adds a patch for each tracked repository that changed in the range", 
     [2, null],
     [3, thirdRunId],
   ]);
+  const siblingPatch = "diff --git a/file.ts b/file.ts\n";
   const diffCheckpoints = vi.fn((input: CheckpointStore.DiffCheckpointsInput) =>
     Effect.succeed(
       input.format === "numstat"
         ? "1\t0\tfile.ts\0"
-        : `patch of ${input.cwd} (${input.fromCheckpointRef}..${input.toCheckpointRef})`,
+        : input.cwd === sibling.scope.cwd
+          ? siblingPatch
+          : `patch of ${input.cwd} (${input.fromCheckpointRef}..${input.toCheckpointRef})`,
     ),
   );
   const layer = layerFor({
@@ -391,6 +408,7 @@ it.effect("adds a patch for each tracked repository that changed in the range", 
       ],
     }),
     diffCheckpoints,
+    readGeneratedPaths: (cwd, paths) => Effect.succeed(cwd === sibling.scope.cwd ? paths : []),
   });
   return Effect.gen(function* () {
     const query = yield* CheckpointDiffQuery.CheckpointDiffQuery;
@@ -400,7 +418,8 @@ it.effect("adds a patch for each tracked repository that changed in the range", 
         name: "shared",
         repositoryPath: "/work/shared",
         relativePath: "../shared",
-        diff: "patch of /work/shared (refs/t3/test/shared/1..refs/t3/test/shared/2)",
+        diff: siblingPatch,
+        generatedPaths: ["file.ts"],
       },
       {
         name: "earlier",
@@ -444,4 +463,57 @@ it.effect("answers a turn in a folder that is not a repository with an empty pat
     assert.strictEqual(result.diff, "");
     assert.isUndefined(result.repositories);
   }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "attaches generated paths to turn and full-thread diffs without requiring attributes",
+  () => {
+    const patch =
+      "diff --git a/old.js b/new.js\nrename from old.js\nrename to new.js\ndiff --git a/deleted.js b/deleted.js\ndeleted file mode 100644\n";
+    return Effect.gen(function* () {
+      const query = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+      const turn = yield* query.getTurnDiff({ threadId, fromTurnCount: 0, toTurnCount: 2 });
+      const full = yield* query.getFullThreadDiff({ threadId, toTurnCount: 2 });
+      assert.deepEqual(turn.generatedPaths, ["new.js"]);
+      assert.deepEqual(full.generatedPaths, ["new.js"]);
+    }).pipe(
+      Effect.provide(
+        layerFor({
+          projection: Effect.succeed(makeProjection()),
+          diffCheckpoints: () => Effect.succeed(patch),
+          readGeneratedPaths: (cwd, paths) => {
+            assert.equal(cwd, "/repo");
+            assert.deepEqual(paths, ["new.js", "deleted.js"]);
+            return Effect.succeed(["new.js"]);
+          },
+        }),
+      ),
+    );
+  },
+);
+
+it.effect("keeps checkpoint diffs available when attribute lookup fails", () => {
+  const patch = "diff --git a/file.ts b/file.ts\n";
+  return Effect.gen(function* () {
+    const query = yield* CheckpointDiffQuery.CheckpointDiffQuery;
+    const result = yield* query.getTurnDiff({ threadId, fromTurnCount: 0, toTurnCount: 2 });
+    assert.equal(result.diff, patch);
+    assert.isUndefined(result.generatedPaths);
+  }).pipe(
+    Effect.provide(
+      layerFor({
+        projection: Effect.succeed(makeProjection()),
+        diffCheckpoints: () => Effect.succeed(patch),
+        readGeneratedPaths: () =>
+          Effect.fail(
+            new GitCommandError({
+              operation: "test",
+              command: "git",
+              cwd: "/repo",
+              detail: "unavailable",
+            }),
+          ),
+      }),
+    ),
+  );
 });

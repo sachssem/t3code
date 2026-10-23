@@ -78,6 +78,7 @@ import {
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import {
   areAllDiffFilesCollapsed,
+  initialCollapsedDiffFileKeys,
   toggleAllDiffFiles,
   withNewFilesFolded,
 } from "../lib/diffCollapse";
@@ -261,6 +262,7 @@ export default function DiffPanel({
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const settings = useClientSettings((settings) => ({
     diffFilesCollapsed: settings.diffFilesCollapsed,
+    diffCollapseGeneratedFiles: settings.diffCollapseGeneratedFiles,
     diffIgnoreWhitespace: settings.diffIgnoreWhitespace,
     diffLayout: settings.diffLayout,
     timestampFormat: settings.timestampFormat,
@@ -842,10 +844,28 @@ export default function DiffPanel({
   };
   const shownFileEntries = renderableFileEntries.filter(({ fileDiff }) => isFileShown(fileDiff));
   const shownFileKeys = shownFileEntries.map((file) => file.fileKey);
-  const defaultCollapsedDiffFileKeys =
-    !toolCallSelection && settings.diffFilesCollapsed
-      ? new Set(diffFileKeys)
-      : EMPTY_COLLAPSED_DIFF_FILE_KEYS;
+  const generatedPaths = selectedTurn
+    ? shownSections.length > 0
+      ? shownSections.flatMap((section) =>
+          (section.generatedPaths ?? []).map((filePath) =>
+            section.relativePath === "" ? filePath : `${section.relativePath}/${filePath}`,
+          ),
+        )
+      : activeCheckpointDiff.data?.generatedPaths
+    : selectedGitSource?.generatedPaths;
+  const defaultCollapsedDiffFileKeys = toolCallSelection
+    ? EMPTY_COLLAPSED_DIFF_FILE_KEYS
+    : initialCollapsedDiffFileKeys(
+        renderableFileEntries.map(({ fileKey, fileDiff }) => ({
+          fileKey,
+          path: resolveFileDiffPath(fileDiff),
+        })),
+        {
+          allCollapsed: settings.diffFilesCollapsed,
+          generatedFiles: settings.diffCollapseGeneratedFiles,
+          generatedPaths: new Set(generatedPaths),
+        },
+      );
   const storedCollapsedDiffFileKeys = useDiffPanelSessionStore((state) =>
     collapseScopeKey ? state.collapsedFileKeysByScopeKey[collapseScopeKey] : undefined,
   );
