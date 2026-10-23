@@ -48,6 +48,19 @@ A turn's diff shows only that turn's own edits, commits, and conflict fixes—ex
   - GitHub, GitLab, and Azure DevOps support auto-merge; GitHub also supports approving fork workflows and opening revert PRs.
   - Azure DevOps comments must be edited on the host site; Bitbucket cannot reopen declined PRs.
 
+### Auto-collapse files
+
+On web and desktop, files that match the auto-collapse patterns, generated files, and files
+already marked viewed start collapsed in PR reviews. Generated files include lockfiles and other
+common generated paths, plus files marked `linguist-generated` in the project's `.gitattributes`.
+Patterns and generated-file rules also apply to local diffs.
+
+In Settings > Diffs, edit **Auto-collapse files matching** with one regular expression per line,
+or clear it to disable patterns. You can also disable generated-file collapse, reviewed-file
+collapse, or **Mark auto-collapsed files as viewed in pull requests**. Automatic viewed marks
+reduce the lines left to review. Unmarking a file keeps it unmarked for the session. Opening a
+collapsed file and using expand or collapse all always override the defaults.
+
 ### Review guides (beta)
 
 Turn on **Settings → Source control & issues → Review guides** to add a **Guide** tab to pull requests. Click **Write guide** to have Claude or Codex read the PR in a temporary read-only checkout and produce an ordered tour of the change (highlighting **Look closely** spots and grouping mechanical changes at the end).

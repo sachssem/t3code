@@ -468,7 +468,11 @@ it("keeps an unfinished inline comment when a background refresh changes another
 async function renderShortPages(stack: AsyncDisposableStack) {
   setup({ paged: true });
   mocks.shortPages = true;
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, diffFilesCollapsed: false });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    diffFilesCollapsed: false,
+    diffCollapsePathPatterns: [],
+  });
   stack.defer(() => {
     window.localStorage.removeItem("t3code.diffHideTestFiles");
     window.localStorage.removeItem("t3code.pullRequestFileTreeOpen");
