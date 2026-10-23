@@ -22812,5 +22812,22 @@
   ],
   "b24e15955aba7cb5": "Noch zu prüfende Zeilen in diesem PR",
   "d4e365f820e46ee2": "Noch zu prüfende Zeilen in diesem PR, über alle Commits hinweg",
-  "3ff81a3f874ebb4b": "übrig"
+  "3ff81a3f874ebb4b": "übrig",
+  "13c07133a0314bc6": "Dateien mit passendem Muster automatisch einklappen",
+  "2594f0a39070bb7e": "Geprüfte Dateien in Pull Requests einklappen",
+  "239c610c94f60513": "Generierte Dateien einklappen",
+  "c0630429eb6ba26f": "Automatisch eingeklappte Dateien in Pull Requests als angesehen markieren",
+  "bf32a7cb6669e819": "Dateien, deren Pfad relativ zum Repository einem dieser regulären Ausdrücke entspricht, in Pull Requests und lokalen Diffs eingeklappt öffnen. Ein Ausdruck pro Zeile; zum Deaktivieren leer lassen.",
+  "1370fe9eff60b17a": "Muster zum automatischen Einklappen auf Standard zurücksetzen",
+  "32dc527ed2a3ab67": ["Ignoriert, kein gültiger regulärer Ausdruck: ", ["patterns"]],
+  "cc23387040ddccdf": "Bereits als angesehen markierte Dateien im Code-Tab eines Pull Requests eingeklappt öffnen. Seitdem geänderte Dateien bleiben offen.",
+  "4b2081ab4bed32dd": "Einklappen geprüfter Dateien in Pull Requests auf Standard zurücksetzen",
+  "e45176e3e7e64fb0": "Generierte Dateien in Pull Requests und lokalen Diffs eingeklappt öffnen. Gilt für Lockdateien, typische generierte Pfade und in .gitattributes mit linguist-generated markierte Dateien.",
+  "00c09c127748dc9d": "Einklappen generierter Dateien auf Standard zurücksetzen",
+  "134d12b8d3e071d4": "Beim Öffnen eines Pull Requests Dateien als angesehen markieren, die als generierte Dateien oder wegen eines passenden Musters eingeklappt sind. Sie zählen dann nicht mehr zu den noch zu prüfenden Änderungen. Manuell entfernte Markierungen bleiben entfernt.",
+  "e0fd83f44f98cddc": "Angesehen-Markierung automatisch eingeklappter Dateien in Pull Requests auf Standard zurücksetzen",
+  "9932c466a23eb28d": "einklappen Test Tests Spezifikationen Muster regulärer Ausdruck Pfad Glob PR Code Tab Diff Prüfung",
+  "3ba76830ece7ae1c": "einklappen angesehen geprüft markiert PR Code Tab Diff Prüfung",
+  "1a9432e4ca0e937b": "einklappen linguist-generated gitattributes Lockdateien Codegenerierung Build Ausgabe Diff PR",
+  "84d30a5f0345fa36": "automatisch angesehen geprüft markiert generiert linguist-generated gitattributes Test Muster PR Prüfung"
 }

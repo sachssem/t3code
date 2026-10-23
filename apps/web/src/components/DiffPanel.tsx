@@ -79,6 +79,7 @@ import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
 import {
   areAllDiffFilesCollapsed,
   initialCollapsedDiffFileKeys,
+  compileDiffCollapsePatterns,
   toggleAllDiffFiles,
   withNewFilesFolded,
 } from "../lib/diffCollapse";
@@ -263,6 +264,7 @@ export default function DiffPanel({
   const settings = useClientSettings((settings) => ({
     diffFilesCollapsed: settings.diffFilesCollapsed,
     diffCollapseGeneratedFiles: settings.diffCollapseGeneratedFiles,
+    diffCollapsePathPatterns: settings.diffCollapsePathPatterns,
     diffIgnoreWhitespace: settings.diffIgnoreWhitespace,
     diffLayout: settings.diffLayout,
     timestampFormat: settings.timestampFormat,
@@ -853,6 +855,9 @@ export default function DiffPanel({
         )
       : activeCheckpointDiff.data?.generatedPaths
     : selectedGitSource?.generatedPaths;
+  const collapsePathPatterns = compileDiffCollapsePatterns(
+    settings.diffCollapsePathPatterns,
+  ).matchers;
   const defaultCollapsedDiffFileKeys = toolCallSelection
     ? EMPTY_COLLAPSED_DIFF_FILE_KEYS
     : initialCollapsedDiffFileKeys(
@@ -862,6 +867,7 @@ export default function DiffPanel({
         })),
         {
           allCollapsed: settings.diffFilesCollapsed,
+          pathPatterns: collapsePathPatterns,
           generatedFiles: settings.diffCollapseGeneratedFiles,
           generatedPaths: new Set(generatedPaths),
         },

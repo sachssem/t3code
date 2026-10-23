@@ -22855,5 +22855,22 @@
   ],
   "b24e15955aba7cb5": "Lines left to review in this PR",
   "d4e365f820e46ee2": "Lines left to review in this PR, across all commits",
-  "3ff81a3f874ebb4b": "left"
+  "3ff81a3f874ebb4b": "left",
+  "13c07133a0314bc6": "Auto-collapse files matching",
+  "2594f0a39070bb7e": "Collapse reviewed files in pull requests",
+  "239c610c94f60513": "Collapse generated files",
+  "c0630429eb6ba26f": "Mark auto-collapsed files as viewed in pull requests",
+  "bf32a7cb6669e819": "Start files whose repo-relative path matches one of these regular expressions folded, in pull requests and in local diffs. One per line; leave empty to turn this off.",
+  "1370fe9eff60b17a": "Reset auto-collapse patterns to default",
+  "32dc527ed2a3ab67": ["Ignored, not a valid regular expression: ", ["patterns"]],
+  "cc23387040ddccdf": "Start files you already marked as viewed folded in a pull request's Code tab. Files changed since you viewed them stay open.",
+  "4b2081ab4bed32dd": "Reset reviewed files in pull requests to default",
+  "e45176e3e7e64fb0": "Start generated files folded in pull requests and local diffs. Includes lockfiles, common generated paths, and files marked linguist-generated in .gitattributes.",
+  "00c09c127748dc9d": "Reset generated files to default",
+  "134d12b8d3e071d4": "Mark files that start collapsed because they are generated or match a pattern as viewed when you open a pull request, so they stay out of what is left to review. Unticking one keeps it unticked.",
+  "e0fd83f44f98cddc": "Reset viewed auto-collapsed files in pull requests to default",
+  "9932c466a23eb28d": "fold test tests specs pattern patterns regex regexp path glob pr code tab diff review",
+  "3ba76830ece7ae1c": "fold viewed seen ticked pr code tab diff review",
+  "1a9432e4ca0e937b": "fold linguist-generated gitattributes lockfiles codegen build output diff pr",
+  "84d30a5f0345fa36": "auto viewed seen ticked generated linguist-generated gitattributes test pattern pr review"
 }
