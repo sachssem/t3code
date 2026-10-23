@@ -1701,7 +1701,7 @@ function PullRequestCodeTab({
   };
   const toolbar = (
     <div className="@container flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-4 text-xs text-muted-foreground">
-      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip">
+      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip whitespace-nowrap @max-[26rem]:gap-2">
         {orderedCommits.length > 0 || commit !== null ? (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -1771,8 +1771,15 @@ function PullRequestCodeTab({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        <PullRequestMetaLine>
-          <span className="flex shrink-0 items-center gap-1.5">
+        <PullRequestMetaLine className="shrink-0">
+          <span
+            className={cn(
+              "flex shrink-0 items-center gap-1.5",
+              filesViewed.enabled &&
+                files.length > 0 &&
+                "@max-[26rem]:hidden @max-[26rem]:[&+*]:hidden",
+            )}
+          >
             <span className="tabular-nums">
               {gt`${plural(
                 { count: fileCount },
@@ -1806,7 +1813,7 @@ function PullRequestCodeTab({
                 {viewedCountSuffix} / {fileCount}
                 {fileCountSuffix}
               </span>
-              <span className="truncate">
+              <span className="truncate @max-[30rem]:hidden">
                 {viewedFilesStore === "environment"
                   ? gt`viewed in ${{ app: APP_BASE_NAME }}`
                   : gt({ context: "files marked as viewed" })`viewed`}
@@ -1889,7 +1896,7 @@ function PullRequestCodeTab({
                 deletions={filesViewed.unreviewedLines.deletions}
                 className="font-mono text-2xs"
               />
-              <span>
+              <span className="@max-[40rem]:hidden">
                 <T>left</T>
               </span>
             </SharedTooltipTrigger>
