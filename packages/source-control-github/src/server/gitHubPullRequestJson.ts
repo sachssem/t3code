@@ -1836,6 +1836,7 @@ export interface GitHubPullRequestFilesPatch {
   readonly truncated: boolean;
   readonly rawCount: number;
   readonly omittedFileStats: ReadonlyArray<PullRequestOmittedFileStat>;
+  readonly fileStats?: ReadonlyArray<GitHubPullRequestFileStat>;
 }
 
 /** The files API omits diff --git headers; assemble them for unified-patch viewers. */
@@ -1848,21 +1849,41 @@ export function decodePullRequestFilesJson(
 export function decodeCommitFilesJson(
   raw: string,
 ): Result.Result<GitHubPullRequestFilesPatch, DecodeFailure> {
-  return Result.map(decodeCommitFiles(raw), (commit) => toFilesPatch(commit.files ?? []));
+  return Result.map(decodeCommitFiles(raw), (commit) =>
+    toFilesPatch(commit.files ?? [], commit.files != null),
+  );
 }
 
 const decodeCommitFiles = decodeJsonResult(
   Schema.Struct({ files: Schema.optional(Schema.NullOr(Schema.Array(Schema.Unknown))) }),
 );
 
-function toFilesPatch(entries: ReadonlyArray<unknown>): GitHubPullRequestFilesPatch {
+function toFilesPatch(
+  entries: ReadonlyArray<unknown>,
+  includeFileStats = false,
+): GitHubPullRequestFilesPatch {
   const sections: string[] = [];
   const omittedFileStats: PullRequestOmittedFileStat[] = [];
+  const fileStats: GitHubPullRequestFileStat[] = [];
   let truncated = false;
   for (const entry of entries) {
     const file = decodeFileEntry(entry);
     if (Exit.isFailure(file)) continue;
     const value = file.value;
+    if (
+      includeFileStats &&
+      value.filename.trim().length > 0 &&
+      typeof value.additions === "number" &&
+      value.additions >= 0 &&
+      typeof value.deletions === "number" &&
+      value.deletions >= 0
+    ) {
+      fileStats.push({
+        path: value.filename,
+        additions: value.additions,
+        deletions: value.deletions,
+      });
+    }
     const hunks = value.patch ?? "";
     const status = value.status?.trim().toLowerCase();
     if (hunks.length === 0) {
@@ -1899,6 +1920,7 @@ function toFilesPatch(entries: ReadonlyArray<unknown>): GitHubPullRequestFilesPa
     truncated,
     rawCount: entries.length,
     omittedFileStats,
+    ...(includeFileStats && fileStats.length === entries.length ? { fileStats } : {}),
   };
 }
 

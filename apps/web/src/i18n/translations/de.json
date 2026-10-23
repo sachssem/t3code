@@ -22803,5 +22803,11 @@
     ]
   ],
   "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
-  "51bb5558783855c5": "Pull Request: Datei als angesehen markieren oder abwählen"
+  "51bb5558783855c5": "Pull Request: Datei als angesehen markieren oder abwählen",
+  "10bdb9ed287499a3": ["Nur Commit ", ["shortOid"], " wird gezählt"],
+  "a8476cb92fc257ba": [
+    "Diese Zahlen gelten für Commit ",
+    ["shortOid"],
+    ". Wähle Alle Commits, um den gesamten Pull Request zu zählen."
+  ]
 }

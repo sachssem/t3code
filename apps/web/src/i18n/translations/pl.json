@@ -24372,5 +24372,11 @@
     ]
   ],
   "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
-  "51bb5558783855c5": "Pull Request: Toggle File Viewed"
+  "51bb5558783855c5": "Pull Request: Toggle File Viewed",
+  "10bdb9ed287499a3": ["Counting commit ", ["shortOid"], " only"],
+  "a8476cb92fc257ba": [
+    "These counts are for commit ",
+    ["shortOid"],
+    ". Choose All commits to count the whole pull request."
+  ]
 }

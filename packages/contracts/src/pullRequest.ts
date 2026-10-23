@@ -765,6 +765,8 @@ export const PullRequestDiffResult = Schema.Struct({
   omittedFileStats: Schema.optional(Schema.Array(PullRequestOmittedFileStat)),
   /** On the first page: files this diff withholds can be read one at a time with `path`. */
   withheldFilesReadable: Schema.optional(Schema.Boolean),
+  /** Complete host counts for this page, including files whose hunks were withheld. */
+  fileStats: Schema.optional(Schema.Array(PullRequestOmittedFileStat)),
 });
 export type PullRequestDiffResult = typeof PullRequestDiffResult.Type;
 
