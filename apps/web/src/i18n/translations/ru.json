@@ -24207,5 +24207,6 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Элементы навигации: включено ", ["enabled"], " из ", ["total"]]
+  "4ffc7bec32e0b867": ["Элементы навигации: включено ", ["enabled"], " из ", ["total"]],
+  "51bb5558783855c5": "Pull Request: Toggle File Viewed"
 }
