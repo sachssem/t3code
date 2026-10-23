@@ -30,6 +30,7 @@ import {
   type EnvironmentId,
   type ResolvedKeybindingsConfig,
   type ScopedThreadRef,
+  type ThreadId,
 } from "@t3tools/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
 import type { AsyncResult } from "effect/reactivity";
@@ -746,6 +747,22 @@ export function resolveThreadLastVisitedAt(
   // servers.
   if (serverLastVisitedAt === undefined) return localLastVisitedAt;
   return serverLastVisitedAt ?? undefined;
+}
+
+const NO_THREADS: readonly never[] = [];
+
+// Keep the open row until navigation, even when reading it clears its unread mark.
+export function collapsedShelfThreads<T extends { environmentId: EnvironmentId; id: ThreadId }>(
+  threads: readonly T[],
+  routeThreadKey: string | null,
+  keepVisible?: (thread: T, key: string) => boolean,
+): readonly T[] {
+  if (routeThreadKey === null && keepVisible === undefined) return NO_THREADS;
+  const visible = threads.filter((thread) => {
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    return key === routeThreadKey || keepVisible?.(thread, key) === true;
+  });
+  return visible.length === 0 ? NO_THREADS : visible;
 }
 
 // Suppress trailing double-click navigation; keyboard and synthetic clicks use detail 0.

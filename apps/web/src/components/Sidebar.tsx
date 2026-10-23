@@ -46,6 +46,7 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { activeThreadSortKey, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import {
   filterSearchableThreads,
@@ -198,6 +199,8 @@ import {
 } from "./threadActionMenu.logic";
 import {
   applySidebarThreadDrop,
+  collapsedShelfThreads,
+  resolveThreadLastVisitedAt,
   groupSidebarThreadsByProject,
   sidebarFolderExpansionKeys,
   buildBulkTitleRegenerationContextMenuItem,
@@ -485,6 +488,7 @@ function useSidebarThreads(input: {
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
   );
+  const localVisits = useUiStateStore((store) => store.threadLastVisitedAtById);
   const nowMinute = useNowMinute();
   // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
   const snoozeWakeClock = useSnoozeWakeClock(threads);
@@ -556,13 +560,26 @@ function useSidebarThreads(input: {
     unloadedSettledCount: olderSettledShelf.unloadedCount(partition.visibleThreads),
   });
   useOlderSettledShelfGrowth(olderSettledShelf, shelves.listedSettledThreads);
-  const {
-    settledCount,
-    hiddenSettledCount,
-    renderedSettledThreads,
-    visibleSnoozedThreads,
-    visibleWorkingThreads,
-  } = shelves;
+  const { settledCount, hiddenSettledCount, visibleSnoozedThreads, visibleWorkingThreads } =
+    shelves;
+  const unreadThreadKeys = new Set(
+    threads
+      .filter((thread) =>
+        hasUnseenCompletion({
+          latestRun: thread.latestRun,
+          lastVisitedAt: resolveThreadLastVisitedAt(
+            thread.lastVisitedAt,
+            localVisits[threadShellKey(thread)],
+          ),
+        }),
+      )
+      .map(threadShellKey),
+  );
+  const renderedSettledThreads = settledShelfExpanded
+    ? shelves.renderedSettledThreads
+    : collapsedShelfThreads(settledThreads, shelfRouteThreadKey, (_thread, key) =>
+        unreadThreadKeys.has(key),
+      );
   const projectFolders =
     folderGroups === null
       ? null
@@ -646,6 +663,7 @@ function useSidebarThreads(input: {
         if (!next.delete(projectKey)) next.add(projectKey);
         return next;
       }),
+    unreadThreadKeys,
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -1412,6 +1430,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
+    unreadThreadKeys,
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -2236,6 +2255,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledExpanded: settledShelfExpanded,
     settledVisibleCount,
     routeThreadKey: routeRowThreadKey,
+    keepSettledVisible: (key) => unreadThreadKeys.has(key),
     snoozedThreadCount: snoozedThreads.length,
   });
   const draggedThreadKey = dragState?.activeKey;

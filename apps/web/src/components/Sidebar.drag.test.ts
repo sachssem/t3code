@@ -315,6 +315,52 @@ describe("sidebar drag projection", () => {
     const smaller = layout(pinned, "p1", "a1", 0.75);
     expect(strategy({ ...smaller, index: 2 })?.y).toBe(-62.5);
   });
+
+  it("keeps unread settled rows in shelf order alongside the route row during a drag", () => {
+    const items = [
+      pinnedHeader,
+      divider,
+      thread("a", "active"),
+      settledHeader,
+      thread("unread", "settled"),
+      thread("route", "settled"),
+    ];
+    const result = preview(
+      {
+        items,
+        settledOrder: ["unread", "hidden", "route"],
+        settledExpanded: false,
+        routeThreadKey: "route",
+        keepSettledVisible: (key) => key === "unread",
+      },
+      "a",
+      "route",
+    );
+    expect(result.get("unread")?.scaleY).toBe(1);
+    expect(result.get("route")?.scaleY).toBe(1);
+    expect(result.get("unread")?.y).toBe(result.get("route")?.y);
+  });
+
+  it("keeps an unread active row visible when dropped into a collapsed settled shelf", () => {
+    const items = [
+      pinnedHeader,
+      divider,
+      thread("a", "active"),
+      settledHeader,
+      marker("settled-placeholder"),
+    ];
+    const result = preview(
+      {
+        items,
+        settledOrder: ["hidden", "a"],
+        settledExpanded: false,
+        keepSettledVisible: (key) => key === "a",
+      },
+      "a",
+      sidebarMarkerId("settled-placeholder"),
+    );
+    expect(result.get(sidebarMarkerId("settled-placeholder"))?.scaleY).toBe(0);
+  });
 });
 
 describe("lifted card clearance", () => {
