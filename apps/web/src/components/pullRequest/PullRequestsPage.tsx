@@ -6,6 +6,7 @@ import {
   applyPullRequestFilterChange,
   pullRequestMenuFilters,
 } from "@t3tools/client-runtime/pull-request-query";
+import { usePullRequestViewMemory } from "./usePullRequestViewMemory";
 import { Spinner } from "~/components/ui/spinner";
 import type { PullRequestSpeedActionResult } from "~/components/pullRequest/PullRequestSpeedActions";
 import { usePullRequestCloseBatch } from "~/components/pullRequest/usePullRequestActions";
@@ -257,6 +258,7 @@ export function PullRequestsPage() {
   );
   const rightPanelPresent = rightPanelPresence.present;
   const renderedPullRequestSurface = rightPanelPresence.value?.activeSurface ?? null;
+  const viewMemory = usePullRequestViewMemory(rightPanelRef, renderedPullRequestSurface?.id);
   const renderedRightPanelSurfaces = rightPanelPresence.value?.surfaces ?? [];
   const panelEnvironmentId =
     (renderedPullRequestSurface?.environmentId as EnvironmentId | undefined) ??
@@ -1714,6 +1716,14 @@ export function PullRequestsPage() {
                   .settlePullRequestReveal(rightPanelRef, renderedPullRequestSurface.id, revealUrl);
               }}
               environmentId={panelEnvironmentId}
+              initialTab={renderedPullRequestSurface.detailTab ?? "summary"}
+              viewMemory={viewMemory}
+              onTabChange={(tab) => {
+                if (rightPanelRef !== null)
+                  useRightPanelStore
+                    .getState()
+                    .setPullRequestDetailTab(rightPanelRef, renderedPullRequestSurface.id, tab);
+              }}
               onGuideShown={onGuideShown}
               onSelectPullRequest={(reference) => {
                 if (rightPanelRef === null) return;

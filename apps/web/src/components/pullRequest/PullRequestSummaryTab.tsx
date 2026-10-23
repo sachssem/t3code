@@ -1,3 +1,4 @@
+import type { PullRequestViewMemory } from "./pullRequestViewMemory.logic";
 import { pullRequestCommentPreview } from "./pullRequestMarkdown.logic";
 import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
 import { holdLinkedNodeInView, holdScrollTop } from "./holdLinkedNodeInView";
@@ -525,6 +526,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   revealUrl,
   onRevealSettled,
   scrollerRef,
+  viewMemory,
+  onScrollRestoreChange,
   environmentId,
   threadRef,
   reference,
@@ -545,6 +548,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   revealUrl?: string | undefined;
   onRevealSettled?: ((revealUrl: string) => void) | undefined;
   scrollerRef: (node: HTMLDivElement | null) => void;
+  viewMemory?: PullRequestViewMemory | undefined;
+  onScrollRestoreChange?: (restoring: boolean) => void;
   environmentId: EnvironmentId;
   threadRef: ScopedThreadRef | null;
   reference: PullRequestRef;
@@ -768,11 +773,14 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   }, [revealUrl, description, checksReveals, descriptionReveals, editingDescription]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts a remounted Summary back at the scroll position it left, before paint
   useLayoutEffect(() => {
-    const scrollTop = summaryViewByScopeKey.get(viewKey)?.scrollTop ?? 0;
+    const scrollTop =
+      viewMemory?.read()?.scrollTops?.summary ?? summaryViewByScopeKey.get(viewKey)?.scrollTop ?? 0;
     if (!scrollRef.current || scrollTop === 0) return;
     restoringScroll.current = true;
+    onScrollRestoreChange?.(true);
     stopHolding.current = holdScrollTop(scrollRef.current, scrollTop, () => {
       restoringScroll.current = false;
+      onScrollRestoreChange?.(false);
     });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- restores once per mount
   }, []);
