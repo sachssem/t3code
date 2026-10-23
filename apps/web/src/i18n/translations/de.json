@@ -22809,5 +22809,8 @@
     "Diese Zahlen gelten für Commit ",
     ["shortOid"],
     ". Wähle Alle Commits, um den gesamten Pull Request zu zählen."
-  ]
+  ],
+  "b24e15955aba7cb5": "Noch zu prüfende Zeilen in diesem PR",
+  "d4e365f820e46ee2": "Noch zu prüfende Zeilen in diesem PR, über alle Commits hinweg",
+  "3ff81a3f874ebb4b": "übrig"
 }

@@ -24214,5 +24214,8 @@
     "These counts are for commit ",
     ["shortOid"],
     ". Choose All commits to count the whole pull request."
-  ]
+  ],
+  "b24e15955aba7cb5": "Lines left to review in this PR",
+  "d4e365f820e46ee2": "Lines left to review in this PR, across all commits",
+  "3ff81a3f874ebb4b": "left"
 }

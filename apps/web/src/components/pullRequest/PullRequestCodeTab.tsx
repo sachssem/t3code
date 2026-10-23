@@ -1821,6 +1821,29 @@ function PullRequestCodeTab({
               ) : null}
             </span>
           ) : null}
+          {viewedFilesStore === "host" &&
+          files.length > 0 &&
+          filesViewed.unreviewedLines !== null &&
+          filesViewed.unreviewedLines.additions + filesViewed.unreviewedLines.deletions > 0 ? (
+            <SharedTooltipTrigger
+              render={<span className="flex shrink-0 items-center gap-1 whitespace-nowrap" />}
+              label={
+                commit === null
+                  ? gt`Lines left to review in this PR`
+                  : gt`Lines left to review in this PR, across all commits`
+              }
+              side="bottom"
+            >
+              <PullRequestDiffStat
+                additions={filesViewed.unreviewedLines.additions}
+                deletions={filesViewed.unreviewedLines.deletions}
+                className="font-mono text-2xs"
+              />
+              <span>
+                <T>left</T>
+              </span>
+            </SharedTooltipTrigger>
+          ) : null}
           {withheldContent ? (
             <SharedTooltipTrigger
               render={<span className="flex shrink-0 items-center" />}
