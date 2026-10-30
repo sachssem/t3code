@@ -101,6 +101,7 @@ import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
 import { FileExplorerPane } from "./FileExplorerPane";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
+import { fileViewerHistoryRootProps } from "./fileViewerHistory";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
 import { splitMarkdown } from "@t3tools/shared/markdownChunks";
@@ -1589,24 +1590,32 @@ export default function FilePreviewPanel({
     })();
   };
 
+  const historyRootProps = fileViewerHistoryRootProps(threadRef);
+
   if (attachment === undefined && !canReadFiles) {
     if (fileAccess.isPending) {
       return (
-        <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+        <div
+          {...historyRootProps}
+          className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
+        >
           <Spinner className="size-4" />
           <T>Checking file access...</T>
         </div>
       );
     }
     return (
-      <div className="p-4 text-sm text-muted-foreground">
+      <div {...historyRootProps} className="p-4 text-sm text-muted-foreground">
         {fileAccess.error ?? gt("This connection cannot read host files.")}
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+    <div
+      {...historyRootProps}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+    >
       {breadcrumbPath !== null && breadcrumbTrail !== null ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
           <ScrollArea
