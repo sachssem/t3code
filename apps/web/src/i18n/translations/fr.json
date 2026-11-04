@@ -22872,5 +22872,9 @@
   "9932c466a23eb28d": "fold test tests specs pattern patterns regex regexp path glob pr code tab diff review",
   "3ba76830ece7ae1c": "fold viewed seen ticked pr code tab diff review",
   "1a9432e4ca0e937b": "fold linguist-generated gitattributes lockfiles codegen build output diff pr",
-  "84d30a5f0345fa36": "auto viewed seen ticked generated linguist-generated gitattributes test pattern pr review"
+  "84d30a5f0345fa36": "auto viewed seen ticked generated linguist-generated gitattributes test pattern pr review",
+  "ca2bf0dbc32062b8": "Hide settled threads titled",
+  "7b4c20949bd4f06a": "Leave settled threads whose title starts with one of these out of the Settled section. Search still finds them, and threads that need you stay in the inbox. One per line; leave empty to show all.",
+  "5536689e7595d6d9": "Reset hidden settled titles to default",
+  "388f922114fca08f": "hide filter prefix title settled done watcher automated bots sidebar"
 }

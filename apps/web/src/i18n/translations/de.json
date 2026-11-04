@@ -22829,5 +22829,9 @@
   "9932c466a23eb28d": "einklappen Test Tests Spezifikationen Muster regulärer Ausdruck Pfad Glob PR Code Tab Diff Prüfung",
   "3ba76830ece7ae1c": "einklappen angesehen geprüft markiert PR Code Tab Diff Prüfung",
   "1a9432e4ca0e937b": "einklappen linguist-generated gitattributes Lockdateien Codegenerierung Build Ausgabe Diff PR",
-  "84d30a5f0345fa36": "automatisch angesehen geprüft markiert generiert linguist-generated gitattributes Test Muster PR Prüfung"
+  "84d30a5f0345fa36": "automatisch angesehen geprüft markiert generiert linguist-generated gitattributes Test Muster PR Prüfung",
+  "ca2bf0dbc32062b8": "Erledigte Threads mit folgendem Titelanfang ausblenden",
+  "7b4c20949bd4f06a": "Erledigte Threads mit einem dieser Titelanfänge im Bereich Erledigt ausblenden. Die Suche findet sie weiterhin, und Threads, die dich brauchen, bleiben im Posteingang. Ein Eintrag pro Zeile; leer lassen, um alle anzuzeigen.",
+  "5536689e7595d6d9": "Ausgeblendete erledigte Titel auf Standard zurücksetzen",
+  "388f922114fca08f": "ausblenden filtern Präfix Titel erledigt fertig Wächter automatisiert Bots Seitenleiste"
 }
