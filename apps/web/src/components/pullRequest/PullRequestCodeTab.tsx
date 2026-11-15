@@ -106,7 +106,10 @@ import {
 } from "@t3tools/client-runtime/pull-request-editing";
 import { fileDiffRows } from "@t3tools/client-runtime/review-guide-tour";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
-import { orderDiffFilesForReview } from "@t3tools/client-runtime/diff-file-order";
+import {
+  orderDiffFilesForReview,
+  orderDiffFilesByKind,
+} from "@t3tools/client-runtime/diff-file-order";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import {
   buildFileDiffContentVersion,
@@ -291,6 +294,7 @@ function parseSlice(slice: DiffSlice, cacheKey: string, ignoreWhitespace: boolea
 type DiffModel = {
   readonly parsedSlices: ReadonlyArray<RenderablePatch | null>;
   readonly loadedFiles: ReadonlyArray<Extract<RenderablePatch, { kind: "files" }>["files"][number]>;
+  readonly treeOrderedFiles: DiffModel["loadedFiles"];
   readonly sourceFileStats: ReadonlyMap<string, ReturnType<typeof getDiffLineStat>>;
 };
 const diffModels = new WeakMap<ReadonlyArray<DiffSlice>, Map<string, DiffModel>>();
@@ -314,12 +318,18 @@ function diffModel(
     // hash: a refreshed page reuses its cursor, so position alone would return a stale parse.
     return parseSlice(slice, `${keyPrefix}:${slice.cursor ?? "first"}:${hash}`, ignoreWhitespace);
   });
+  const treeOrderedFiles = orderDiffFilesForReview(
+    parsedSlices.flatMap((parsed) => (parsed?.kind === "files" ? parsed.files : [])),
+    resolveFileDiffPath,
+  );
   const model: DiffModel = {
     parsedSlices,
-    loadedFiles: orderDiffFilesForReview(
-      parsedSlices.flatMap((parsed) => (parsed?.kind === "files" ? parsed.files : [])),
+    loadedFiles: orderDiffFilesByKind(
+      treeOrderedFiles,
       resolveFileDiffPath,
+      new Set(slices.flatMap((slice) => slice.generatedPaths)),
     ),
+    treeOrderedFiles,
     sourceFileStats: new Map(
       parsedSlices.flatMap((parsed) =>
         parsed?.kind === "files"
@@ -723,6 +733,7 @@ function PullRequestCodeTab({
   const {
     parsedSlices,
     loadedFiles: pagedFiles,
+    treeOrderedFiles,
     sourceFileStats,
   } = diffModel(loadedSlices, `pull-request:${scopeKey}:${ignoreWhitespace}`, ignoreWhitespace);
   const generatedPaths = new Set(loadedSlices.flatMap((slice) => slice.generatedPaths));
@@ -940,13 +951,14 @@ function PullRequestCodeTab({
       });
     }
   }
-  const loadedFiles =
+  // A refreshed page may carry the file's patch itself now.
+  const withWithheldPatches = (files: ReadonlyArray<FileDiffMetadata>) =>
     withheldFiles.size === 0
-      ? pagedFiles
-      : // A refreshed page may carry the file's patch itself now.
-        pagedFiles.map((file) =>
+      ? files
+      : files.map((file) =>
           file.hunks.length === 0 ? (withheldFiles.get(resolveFileDiffPath(file)) ?? file) : file,
         );
+  const loadedFiles = withWithheldPatches(pagedFiles);
   const loadWithheldFile = (path: string) => {
     // The read is keyed without the head, so even a first load must not reuse an older one.
     atomRegistry.refresh(withheldFileDiff(path));
@@ -975,12 +987,11 @@ function PullRequestCodeTab({
     isTestChangedFile(resolveFileDiffPath(file)),
   ).length;
   // A requested file stays visible so a jump to a hidden test still lands.
-  const files = hideTestFiles
-    ? loadedFiles.filter((file) => {
-        const path = resolveFileDiffPath(file);
-        return path === revealRequest?.path || path === linkPath || !isTestChangedFile(path);
-      })
-    : loadedFiles;
+  const isFileShown = (file: (typeof loadedFiles)[number]) => {
+    const path = resolveFileDiffPath(file);
+    return path === revealRequest?.path || path === linkPath || !isTestChangedFile(path);
+  };
+  const files = hideTestFiles ? loadedFiles.filter(isFileShown) : loadedFiles;
   const hiddenTestFileCount = loadedFiles.length - files.length;
   const nextCursor = loadedSlices.at(-1)?.nextCursor ?? null;
   const draftFile =
@@ -1004,7 +1015,9 @@ function PullRequestCodeTab({
       slice.omittedFileStats.map((file) => [file.path, file] as const),
     ),
   );
-  const fileTreeEntries = diffFileTreeEntries(files);
+  const fileTreeEntries = diffFileTreeEntries(
+    withWithheldPatches(hideTestFiles ? treeOrderedFiles.filter(isFileShown) : treeOrderedFiles),
+  );
   const threadsByPath = reviewThreadsByPath(detail.reviewThreads);
   // File membership does not guarantee a rendered hunk for the thread.
   const placedThreadIds = (() => {
