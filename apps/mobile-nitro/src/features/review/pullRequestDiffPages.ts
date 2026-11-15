@@ -1,4 +1,7 @@
-import { orderDiffFilesForReview } from "@t3tools/client-runtime/diff-file-order";
+import {
+  orderDiffFilesByKind,
+  orderDiffFilesForReview,
+} from "@t3tools/client-runtime/diff-file-order";
 import type { PullRequestDiffResult } from "@t3tools/contracts";
 
 import { msg } from "gt-i18n";
@@ -118,9 +121,14 @@ export function combinePullRequestDiffPages(
     cache.set(page.result, value);
     return value;
   });
-  const files = orderDiffFilesForReview(
+  const treeOrderedFiles = orderDiffFilesForReview(
     parsed.flatMap((page) => (page.kind === "files" ? page.files : [])),
     (file) => file.path,
+  );
+  const files = orderDiffFilesByKind(
+    treeOrderedFiles,
+    (file) => file.path,
+    new Set(pages.flatMap((page) => page.result.generatedPaths ?? [])),
   );
   if (files.length === 0) return parsed[0] ?? { kind: "empty" };
   return {
