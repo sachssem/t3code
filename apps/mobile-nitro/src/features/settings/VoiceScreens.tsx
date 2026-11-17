@@ -1171,7 +1171,7 @@ export function VoiceModelsScreen() {
               ? speechModelDownloadPercent(model.downloaded ?? 0, model.size)
               : null;
           const detail = [
-            formatBytes(model.size),
+            model.size > 0 ? formatBytes(model.size) : undefined,
             model.languages.length > 3
               ? m(
                   msg`${plural({ count: model.languages.length }, { one: part`${{ count: model.languages.length }} language`, other: part`${{ count: model.languages.length }} languages` })}`,
