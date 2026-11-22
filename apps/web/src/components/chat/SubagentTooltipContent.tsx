@@ -11,6 +11,7 @@ import {
   resolveSubagentMetadata,
   subagentDetailPreview,
 } from "@t3tools/client-runtime/state/subagent-display";
+import type { SubagentUsage } from "@t3tools/client-runtime/state/subagentRuntime";
 import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/thread-execution";
 import { getModelSelectionStringOptionValue, resolveSelectableModel } from "@t3tools/shared/model";
 import { getTraitsSpeedDisplay, TraitsSpeedIcon } from "./TraitsSpeed";
@@ -21,6 +22,7 @@ import {
   CheckIcon,
   CircleDashedIcon,
   CircleXIcon,
+  CoinsIcon,
   FolderIcon,
   GaugeIcon,
   GitBranchIcon,
@@ -98,6 +100,7 @@ export function SubagentTooltipContent(props: {
   result?: string | null | undefined;
   progress?: string | null | undefined;
   contextThreadRef?: ScopedThreadRef | null | undefined;
+  usage?: SubagentUsage | null | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -256,6 +259,21 @@ export function SubagentTooltipContent(props: {
         );
       })}
       {props.contextThreadRef ? <SubagentContextRow threadRef={props.contextThreadRef} /> : null}
+      {props.usage ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <CoinsIcon aria-hidden className="size-3 shrink-0" />
+          <span className="truncate tabular-nums">
+            {props.usage.toolUses === undefined
+              ? gt("{tokens} tokens", {
+                  tokens: formatContextWindowTokens(props.usage.totalTokens),
+                })
+              : gt("{tokens} tokens · {toolUses} tool calls", {
+                  tokens: formatContextWindowTokens(props.usage.totalTokens),
+                  toolUses: props.usage.toolUses,
+                })}
+          </span>
+        </div>
+      ) : null}
       {preview ? (
         <div className="flex min-w-0 items-center gap-2">
           <TerminalIcon aria-hidden className="size-3 shrink-0" />

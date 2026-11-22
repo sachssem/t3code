@@ -855,6 +855,7 @@ export function ThreadRelationshipsPanel(props: {
         childThread={node?.thread ?? undefined}
         parentProject={currentProject}
         childProject={project}
+        usage={agent.usage}
         contextThreadRef={
           isSubagent && !isParent && !workflowGroup
             ? scopeThreadRef(props.environmentId, threadId)
