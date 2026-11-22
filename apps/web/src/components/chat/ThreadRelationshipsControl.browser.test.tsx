@@ -33,6 +33,7 @@ vi.mock(import("../../state/entities"), () => ({
   useQuietThreadShell: (() => null) as never,
   useQuietThreadProjection: ((ref: unknown) =>
     ref === null ? null : { projection: state.projection }) as never,
+  useQuietThreadVisibleTurnItems: (() => []) as never,
   useThreadRelationshipShells: (() =>
     state.projection === null
       ? []

@@ -625,6 +625,7 @@ function SubagentTimelineTooltip(
       childThread={child}
       parentProject={parentProject ?? undefined}
       childProject={childProject ?? undefined}
+      contextThreadRef={props.threadId ? scopeThreadRef(environmentId, props.threadId) : null}
     />
   );
 }
