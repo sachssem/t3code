@@ -7860,6 +7860,67 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       );
       assert.isNull(shell?.latestRunCompletedAt);
 
+      const nativeSubagent = {
+        id: TurnItemId.make("item:projection-shell-interruptible:subagent"),
+        threadId,
+        runId,
+        nodeId: rootNodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        title: null,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "subagent",
+        status: "running",
+        subagentId: NodeId.make("node:projection-shell-interruptible:subagent"),
+        origin: "provider_native",
+        driver,
+        providerInstanceId,
+        childThreadId: null,
+        prompt: "Review",
+        result: null,
+      } as const;
+      const assertActiveSubagents = Effect.fnUntraced(function* (expected: number) {
+        const listed = (yield* projectionStore.getShellSnapshot()).threads.find(
+          (thread) => thread.id === threadId,
+        );
+        for (const candidate of [
+          yield* projectionStore.getThreadShell(threadId),
+          listed,
+          ProjectionStore.threadShellFromProjection(
+            yield* projectionStore.getThreadProjection(threadId),
+          ),
+        ]) {
+          assert.equal(candidate?.activeRunId, runId);
+          assert.equal(candidate?.activeSubagentCount ?? 0, expected);
+        }
+      });
+      const updateSubagent = (id: string, payload: OrchestrationV2TurnItem) =>
+        projectionStore.apply({
+          id: EventId.make(`event:projection-shell-interruptible:${id}`),
+          type: "turn-item.updated",
+          threadId,
+          runId,
+          nodeId: rootNodeId,
+          driver,
+          occurredAt: now,
+          payload,
+        });
+      yield* updateSubagent("app-owned", { ...nativeSubagent, origin: "app_owned" });
+      yield* assertActiveSubagents(0);
+      yield* updateSubagent("native", nativeSubagent);
+      yield* assertActiveSubagents(1);
+      yield* updateSubagent("native-completed", {
+        ...nativeSubagent,
+        status: "completed",
+        completedAt: now,
+      });
+      yield* assertActiveSubagents(0);
+
       const requestId = RuntimeRequestId.make("request:projection-shell-question");
       for (const [responseCapability, blocking] of [
         [{ type: "message" }, false],

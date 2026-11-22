@@ -1,6 +1,7 @@
 import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
+import { Atom } from "effect/reactivity";
 import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
@@ -17,6 +18,8 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
+import { environmentThreadShells } from "../../state/threads";
+import { countActiveAgents } from "./activeAgentCount.logic";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -186,10 +189,28 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   );
 }
 
+const activeAgentCountAtom = Atom.map(environmentThreadShells.threadShellsAtom, countActiveAgents);
+
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+  const gt = useGT();
+  const count = useAtomValue(activeAgentCountAtom);
   return (
     <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+      {count > 0 ? (
+        <span
+          role="img"
+          aria-label={gt`${plural({ count }, { one: part`${{ count }} agent active`, other: part`${{ count }} agents active` })}`}
+          data-active-agent-count={count}
+          className="inline-flex shrink-0 items-baseline"
+        >
+          <T3Wordmark letterOnly aria-hidden className="h-[1cap] w-auto shrink-0" />
+          <span className="font-extrabold tabular-nums [text-box:trim-both_cap_alphabetic]">
+            {count}
+          </span>
+        </span>
+      ) : (
+        <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+      )}
       <span
         className={cn(
           "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",

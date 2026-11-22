@@ -21238,5 +21238,15 @@
   "35f3123e3ee3f128": "Tokens",
   "80fa3635281e79b9": [["total"], " tokens processed in this chat"],
   "5d37f6c28822f01a": ["This agent: ", ["tokens"]],
-  "a20c97af0464d5ed": ["Subagents and compaction: ", ["tokens"]]
+  "a20c97af0464d5ed": ["Subagents and compaction: ", ["tokens"]],
+  "722b8ff861a34207": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent active"],
+        "other": [["count"], " agents active"]
+      }
+    ]
+  ]
 }
