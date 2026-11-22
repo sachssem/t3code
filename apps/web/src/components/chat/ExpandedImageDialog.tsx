@@ -1,4 +1,12 @@
-import { memo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type KeyboardEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { T, useGT } from "gt-react";
 import {
@@ -31,6 +39,7 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerThreadOverlay } from "./threadOverlayRetention";
+import { observeResize } from "~/lib/observeResize";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 
@@ -85,6 +94,80 @@ function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
   );
 }
 
+const COMPOSER_FORM_SELECTOR = '[data-chat-composer-form="true"]';
+const COMPOSER_INTERACTION_SELECTOR = `${COMPOSER_FORM_SELECTOR},[data-chat-composer-floating-layer="true"],[data-composer-drawer-layer="true"]`;
+const COMPOSER_CUTOUT_MARGIN = 8;
+// Below this the viewer would be a sliver, so it covers the composer as before.
+const MIN_VIEWER_HEIGHT = 280;
+
+interface ComposerCutout {
+  readonly top: number;
+  readonly left: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly inset: number;
+}
+
+function readComposerCutout(): ComposerCutout | null {
+  for (const form of document.querySelectorAll<HTMLElement>(COMPOSER_FORM_SELECTOR)) {
+    const rect = form.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+    const top = Math.round(rect.top) - COMPOSER_CUTOUT_MARGIN;
+    if (top < MIN_VIEWER_HEIGHT) return null;
+    return {
+      top,
+      left: Math.round(rect.left) - COMPOSER_CUTOUT_MARGIN,
+      right: Math.round(rect.right) + COMPOSER_CUTOUT_MARGIN,
+      bottom: Math.round(rect.bottom) + COMPOSER_CUTOUT_MARGIN,
+      inset: window.innerHeight - top,
+    };
+  }
+  return null;
+}
+
+/** The composer's box, which the viewer leaves uncovered so typing continues under the image. */
+function useComposerCutout(composerFocusRef: {
+  current: HTMLElement | null;
+}): ComposerCutout | null {
+  const [cutout, setCutout] = useState(readComposerCutout);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks the composer's DOM box, which grows with typing and window resizes
+  useLayoutEffect(() => {
+    const update = () => {
+      const next = readComposerCutout();
+      setCutout((current) =>
+        current?.top === next?.top &&
+        current?.left === next?.left &&
+        current?.right === next?.right &&
+        current?.bottom === next?.bottom &&
+        current?.inset === next?.inset
+          ? current
+          : next,
+      );
+    };
+    const stopObserving = observeResize(
+      Array.from(document.querySelectorAll(COMPOSER_FORM_SELECTOR)),
+      update,
+    );
+    const trackFocus = (event: FocusEvent) => {
+      const target = event.target;
+      composerFocusRef.current =
+        target instanceof HTMLElement && target.closest(COMPOSER_FORM_SELECTOR) ? target : null;
+    };
+    window.addEventListener("resize", update);
+    document.addEventListener("focusin", trackFocus);
+    return () => {
+      stopObserving();
+      window.removeEventListener("resize", update);
+      document.removeEventListener("focusin", trackFocus);
+    };
+  }, [composerFocusRef]);
+  return cutout;
+}
+
+function isComposerInteraction(target: EventTarget | null | undefined): boolean {
+  return target instanceof Element && target.closest(COMPOSER_INTERACTION_SELECTOR) !== null;
+}
+
 export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   preview,
   onClose,
@@ -94,6 +177,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
+  const composerFocusRef = useRef<HTMLElement | null>(null);
   const [returnFocus] = useState(() => {
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return { target, focusVisible: target?.matches(":focus-visible") ?? false };
@@ -103,10 +187,21 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // reads that as a blur and rests. Preserve mouse focus when Escape closes it.
   const close = () => {
     flushSync(onClose);
+    // Typing under the image moved focus into the composer; it goes back there, since the
+    // closing click on the backdrop has already blurred it.
+    const typedIn = composerFocusRef.current;
+    if (typedIn?.isConnected) {
+      typedIn.focus({ preventScroll: true });
+      return;
+    }
     const { target, focusVisible } = returnFocus;
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
   };
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const cutout = useComposerCutout(composerFocusRef);
+  // Fixed for this dialog's lifetime: Base UI does not expect `modal` to flip while open.
+  const [leavesComposerFree] = useState(cutout !== null);
+  const activeCutout = leavesComposerFree ? cutout : null;
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
@@ -170,8 +265,17 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   return (
     <Dialog
       open
+      modal={!leavesComposerFree}
       onOpenChange={(open, eventDetails) => {
         if (open) return;
+        if (
+          leavesComposerFree &&
+          eventDetails.reason !== "escape-key" &&
+          isComposerInteraction(eventDetails.event.target)
+        ) {
+          eventDetails.cancel();
+          return;
+        }
         // Escape belongs to an open context menu first.
         if (eventDetails.reason === "escape-key" && isContextMenuOpen()) {
           eventDetails.cancel();
@@ -186,7 +290,22 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         mediaControlsPlacement="inside"
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
+        backdropStyle={
+          activeCutout
+            ? {
+                clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${activeCutout.left}px ${activeCutout.top}px, ${activeCutout.right}px ${activeCutout.top}px, ${activeCutout.right}px ${activeCutout.bottom}px, ${activeCutout.left}px ${activeCutout.bottom}px, ${activeCutout.left}px ${activeCutout.top}px)`,
+              }
+            : undefined
+        }
+        viewportStyle={
+          activeCutout
+            ? ({
+                bottom: activeCutout.inset,
+                "--media-bottom-inset": `${activeCutout.inset}px`,
+              } as CSSProperties)
+            : undefined
+        }
+        className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px)-var(--media-bottom-inset,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-var(--media-bottom-inset,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
@@ -249,6 +368,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 name={item.name}
                 mimeType={itemMimeType(item)}
                 onError={() => setFailedImageSrc(item.src)}
+                bottomInset={activeCutout?.inset ?? 0}
               />
             )}
             <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
