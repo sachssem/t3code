@@ -308,6 +308,7 @@ import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
+import { sumThreadTokenTotals } from "../lib/contextWindow";
 import {
   BranchRestoreConfirmHost,
   DeviceSetupDialogHost,
@@ -4206,6 +4207,7 @@ export default function ChatView(props: ChatViewProps) {
                     providers: providerStatuses,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
+                    tokenTotals: sumThreadTokenTotals(serverProjection?.providerTurns ?? []),
                   }}
                 />
 
