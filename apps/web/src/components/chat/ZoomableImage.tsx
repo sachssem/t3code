@@ -44,8 +44,13 @@ export function ZoomableImage({
   name,
   mimeType,
   onError,
+  bottomInset = 0,
+  leftInset = 0,
   ref,
 }: {
+  /** Height at the bottom of the window the viewer leaves free. */
+  bottomInset?: number;
+  leftInset?: number;
   src: string;
   name: string;
   mimeType?: string | undefined;
@@ -72,11 +77,14 @@ export function ZoomableImage({
   } | null>(null);
   const suppressClickRef = useRef(false);
   const [dragging, setDragging] = useState(false);
-  const maxHeight = Math.max(1, Math.min(viewerSize.height * 0.86, viewerSize.height - 160));
+  // Subtracted here, not from viewerSize: a composer growing while typing must not reset the zoom.
+  const availableHeight = viewerSize.height - bottomInset;
+  const maxHeight = Math.max(1, Math.min(availableHeight * 0.86, availableHeight - 160));
   // A vector scales without loss, and an SVG without width and height reports a tiny default size.
   const fit = Math.min(
     mimeType === "image/svg+xml" ? Infinity : 1,
-    (viewerSize.width * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) / (naturalSize.width || 1),
+    ((viewerSize.width - leftInset) * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) /
+      (naturalSize.width || 1),
     maxHeight / (naturalSize.height || 1),
   );
   const width = naturalSize.width * fit * zoom;
