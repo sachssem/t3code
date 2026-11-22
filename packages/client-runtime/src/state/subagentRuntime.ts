@@ -226,6 +226,7 @@ export function projectedSubagentsToRuntime(
     readonly progress?: string | undefined;
     readonly childThreadId?: string | null | undefined;
     readonly workflow?: OrchestrationV2SubagentWorkflow | undefined;
+    readonly usage?: OrchestrationV2Subagent["usage"];
     readonly result: string | null;
     readonly startedAt: DateTime.Utc | null;
     readonly completedAt: DateTime.Utc | null;
@@ -247,7 +248,7 @@ export function projectedSubagentsToRuntime(
       effort: null,
       status: subagent.status,
       activationCount: 1,
-      usage: workflow === undefined ? null : workflowUsage(workflow),
+      usage: workflow === undefined ? (subagent.usage ?? null) : workflowUsage(workflow),
       progress: subagent.progress ?? null,
       lastToolName: null,
       result: subagent.result,

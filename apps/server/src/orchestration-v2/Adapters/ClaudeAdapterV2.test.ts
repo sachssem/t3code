@@ -14764,6 +14764,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly toolUseId: string;
     readonly summary: string;
     readonly uuid: string;
+    readonly usage?: { total_tokens: number; tool_uses: number; duration_ms: number };
   }) =>
     claudeSdkFrame({
       type: "system",
@@ -14773,6 +14774,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       status: "completed",
       output_file: `/tmp/${input.taskId}.output`,
       summary: input.summary,
+      ...(input.usage === undefined ? {} : { usage: input.usage }),
       uuid: input.uuid,
       session_id: WAKE_NATIVE_SESSION,
     });
@@ -15649,10 +15651,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           toolUseId: LAUNCH,
           summary: "DONE",
           uuid: "00000000-0000-4000-8000-000000016109",
+          usage: { total_tokens: 900, tool_uses: 2, duration_ms: 5000 },
         }),
       );
       yield* harness.until(() => subagentUpdates().at(-1)?.result === "DONE");
       assert.equal(subagentUpdates().at(-1)?.status, "completed");
+      assert.deepEqual(subagentUpdates().at(-1)?.usage, {
+        totalTokens: 900,
+        toolUses: 2,
+        durationMs: 5000,
+      });
       yield* harness.until(() =>
         harness.events.some(
           (event) => event.type === "message.updated" && event.message.text === "DONE",
@@ -16019,7 +16027,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           task_id: TASK_ID,
           tool_use_id: TOOL_USE_ID,
           description: "Reading the last commits",
-          usage: { total_tokens: 1, tool_uses: 1, duration_ms: 1 },
+          usage: { total_tokens: 1234.7, tool_uses: 3, duration_ms: 42 },
           uuid: "00000000-0000-4000-8000-000000000a04",
           session_id: WAKE_NATIVE_SESSION,
         });
@@ -16099,13 +16107,20 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ["command_execution:running", "command_execution:completed"],
           `trace: ${JSON.stringify(trace)}`,
         );
-        assert.isTrue(
-          harness.events.some(
-            (event) =>
-              event.type === "subagent.updated" &&
-              event.subagent.progress === "Reading the last commits",
-          ),
+        const subagentUpdates = harness.events.flatMap((event) =>
+          event.type === "subagent.updated" && event.subagent.nativeTaskRef?.nativeId === TASK_ID
+            ? [event.subagent]
+            : [],
         );
+        const usage = { totalTokens: 1234, toolUses: 3, durationMs: 42 };
+        assert.deepEqual(
+          subagentUpdates.find((subagent) => subagent.progress === "Reading the last commits")
+            ?.usage,
+          usage,
+        );
+        // The notification carries no usage, so the terminal record keeps the progress usage.
+        assert.deepEqual(subagentUpdates.at(-1)?.status, "completed");
+        assert.deepEqual(subagentUpdates.at(-1)?.usage, usage);
         assert.lengthOf(harness.continuationRequests, 1);
       }).pipe(
         Effect.provide(

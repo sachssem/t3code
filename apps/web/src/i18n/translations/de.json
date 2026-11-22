@@ -22833,5 +22833,7 @@
   "ca2bf0dbc32062b8": "Erledigte Threads mit folgendem Titelanfang ausblenden",
   "7b4c20949bd4f06a": "Erledigte Threads mit einem dieser Titelanfänge im Bereich Erledigt ausblenden. Die Suche findet sie weiterhin, und Threads, die dich brauchen, bleiben im Posteingang. Ein Eintrag pro Zeile; leer lassen, um alle anzuzeigen.",
   "5536689e7595d6d9": "Ausgeblendete erledigte Titel auf Standard zurücksetzen",
-  "388f922114fca08f": "ausblenden filtern Präfix Titel erledigt fertig Wächter automatisiert Bots Seitenleiste"
+  "388f922114fca08f": "ausblenden filtern Präfix Titel erledigt fertig Wächter automatisiert Bots Seitenleiste",
+  "c777dcec7fc957e8": [["tokens"], " Tokens"],
+  "c74137d077f6569d": [["tokens"], " Tokens · ", ["toolUses"], " Tool-Aufrufe"]
 }
