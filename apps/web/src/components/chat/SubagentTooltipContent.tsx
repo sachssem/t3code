@@ -6,6 +6,7 @@ import type {
   ProviderDriverKind,
   ProviderInstanceId,
   OrchestrationV2Subagent,
+  ScopedThreadRef,
 } from "@t3tools/contracts";
 import {
   resolveSubagentMetadata,
@@ -22,6 +23,7 @@ import {
   CircleDashedIcon,
   CircleXIcon,
   FolderIcon,
+  GaugeIcon,
   GitBranchIcon,
   TerminalIcon,
 } from "lucide-react";
@@ -30,6 +32,51 @@ import { MiddleTruncate } from "../ui/middle-truncate";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { deriveProviderInstanceEntries, shouldShowInstanceBadge } from "../../providerInstances";
+import {
+  deriveLatestContextWindowSnapshot,
+  latestProviderTurnTokenUsage,
+} from "@t3tools/client-runtime/state/context-window";
+import { useQuietThreadProjection, useQuietThreadVisibleTurnItems } from "../../state/entities";
+import { formatContextWindowTokens } from "../../lib/contextWindow";
+
+// Mounted only inside the open hover card, so the child thread's detail loads on hover.
+function SubagentContextRow(props: { readonly threadRef: ScopedThreadRef }) {
+  const gt = useGT();
+  const projection = useQuietThreadProjection(props.threadRef)?.projection ?? null;
+  const turnItems = useQuietThreadVisibleTurnItems(props.threadRef);
+  const providerThread = projection?.providerThreads.find(
+    (thread) => thread.id === projection.thread.activeProviderThreadId,
+  );
+  const usage = deriveLatestContextWindowSnapshot(
+    turnItems,
+    latestProviderTurnTokenUsage(projection?.providerTurns ?? [], projection, providerThread),
+    providerThread,
+  );
+  if (usage === null) return null;
+  const usedTokens = formatContextWindowTokens(usage.usedTokens);
+  const maxTokens =
+    usage.maxTokens != null && usage.maxTokens > 0
+      ? formatContextWindowTokens(usage.maxTokens)
+      : null;
+  const used = usage.usedPercentage === null ? null : Math.round(usage.usedPercentage);
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <GaugeIcon aria-hidden className="size-3 shrink-0" />
+      <span className="sr-only">{gt({ context: "context window row label" })`Context`}</span>
+      <span
+        className={cn(
+          "truncate tabular-nums",
+          used !== null && used >= 90
+            ? "text-error"
+            : used !== null && used >= 80 && "text-warning",
+        )}
+      >
+        {maxTokens === null ? usedTokens : `${usedTokens} / ${maxTokens}`}
+        {used === null ? null : ` · ${used}%`}
+      </span>
+    </div>
+  );
+}
 
 export function SubagentTooltipContent(props: {
   title: string;
@@ -50,6 +97,7 @@ export function SubagentTooltipContent(props: {
   status: OrchestrationV2TurnItemStatus;
   result?: string | null | undefined;
   progress?: string | null | undefined;
+  contextThreadRef?: ScopedThreadRef | null | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -208,6 +256,7 @@ export function SubagentTooltipContent(props: {
           </div>
         );
       })}
+      {props.contextThreadRef ? <SubagentContextRow threadRef={props.contextThreadRef} /> : null}
       {preview ? (
         <div className="flex min-w-0 items-center gap-2">
           <TerminalIcon aria-hidden className="size-3 shrink-0" />

@@ -60,6 +60,7 @@ vi.mock(import("../../state/entities"), () => ({
     ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null) as never,
   useQuietThreadProjection: ((ref: unknown) =>
     ref === null ? null : { projection: state.projection }) as never,
+  useQuietThreadVisibleTurnItems: (() => []) as never,
   useThreadRelationshipShells: (() =>
     state.projection === null
       ? []

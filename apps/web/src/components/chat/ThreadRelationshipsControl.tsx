@@ -978,6 +978,11 @@ export function ThreadRelationshipsPanel(props: {
         childThread={childThread ?? undefined}
         parentProject={currentProject}
         childProject={project}
+        contextThreadRef={
+          isSubagent && !isParent && !workflowGroup
+            ? scopeThreadRef(props.environmentId, threadId)
+            : null
+        }
       />
     ) : (
       <LineageTooltipContent title={threadTitle} hint={hint} />
