@@ -1838,6 +1838,37 @@ it.effect("SQL shells flag only an active turn blocked solely on T3 thread waits
     yield* assertBlocked(true);
     yield* updateItem({ ...blockingDelegation, status: "completed", completedAt: at });
     yield* assertBlocked(false);
+
+    const assertActiveSubagents = Effect.fnUntraced(function* (expected: number) {
+      const listed = (yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId);
+      for (const shell of [
+        yield* store.getThreadShell(threadId),
+        listed,
+        ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
+      ]) {
+        assert.equal(shell?.activeRunId, run.id);
+        assert.equal(shell?.activeSubagentCount, expected);
+      }
+    });
+    const nativeSubagent = {
+      ...command,
+      id: TurnItemId.make("item:thread-wait:native-subagent"),
+      type: "subagent" as const,
+      status: "running" as const,
+      subagentId: NodeId.make("node:thread-wait:native-subagent"),
+      origin: "provider_native" as const,
+      driver,
+      providerInstanceId,
+      childThreadId: null,
+      prompt: "Review",
+      result: null,
+    };
+    yield* updateItem({ ...nativeSubagent, origin: "app_owned" });
+    yield* assertActiveSubagents(0);
+    yield* updateItem(nativeSubagent);
+    yield* assertActiveSubagents(1);
+    yield* updateItem({ ...nativeSubagent, status: "completed", completedAt: at });
+    yield* assertActiveSubagents(0);
   }).pipe(Effect.provide(layerTest)),
 );
 

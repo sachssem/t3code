@@ -16,6 +16,8 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
+import { useThreadShells } from "../../state/entities";
+import { countActiveAgents } from "./activeAgentCount.logic";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -184,9 +186,31 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 }
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+  const gt = useGT();
+  const activeAgents = countActiveAgents(useThreadShells());
   return (
     <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+      {activeAgents > 0 ? (
+        <span
+          role="img"
+          aria-label={gt("{count} agents active", { count: activeAgents })}
+          data-active-agent-count={activeAgents}
+          className="inline-flex shrink-0 items-baseline"
+        >
+          {/* The wordmark's T alone; the live count takes the place of the 3. */}
+          <svg aria-hidden className="h-[1cap] w-auto shrink-0" viewBox="15.5309 37 50 56">
+            <path
+              d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z"
+              fill="currentColor"
+            />
+          </svg>
+          <span className="font-extrabold tabular-nums [text-box:trim-both_cap_alphabetic]">
+            {activeAgents}
+          </span>
+        </span>
+      ) : (
+        <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+      )}
       <span
         className={cn(
           "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
