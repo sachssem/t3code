@@ -22835,5 +22835,10 @@
   "5536689e7595d6d9": "Ausgeblendete erledigte Titel auf Standard zurücksetzen",
   "388f922114fca08f": "ausblenden filtern Präfix Titel erledigt fertig Wächter automatisiert Bots Seitenleiste",
   "c777dcec7fc957e8": [["tokens"], " Tokens"],
-  "c74137d077f6569d": [["tokens"], " Tokens · ", ["toolUses"], " Tool-Aufrufe"]
+  "c74137d077f6569d": [["tokens"], " Tokens · ", ["toolUses"], " Tool-Aufrufe"],
+  "0899e92869f142b6": "Tokens gesamt",
+  "35f3123e3ee3f128": "Tokens",
+  "80fa3635281e79b9": [["total"], " Tokens in diesem Chat verarbeitet"],
+  "5d37f6c28822f01a": ["Dieser Agent: ", ["tokens"]],
+  "a20c97af0464d5ed": ["Subagenten und Komprimierung: ", ["tokens"]]
 }

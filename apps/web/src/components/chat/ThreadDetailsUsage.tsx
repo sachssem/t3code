@@ -23,7 +23,7 @@ import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import { formatContextWindowTokens } from "../../lib/contextWindow";
+import { formatContextWindowTokens, type ThreadTokenTotals } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
@@ -50,6 +50,7 @@ export interface ThreadDetailsUsageInput {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly tokenTotals: ThreadTokenTotals | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -67,7 +68,9 @@ export function ThreadDetailsUsage({
   model,
   providers,
   sources,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "tokenTotals"> & {
+  readonly environmentId: EnvironmentId;
+}) {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
@@ -232,6 +235,43 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
                   {formatContextWindowCompactionMessage(threshold, m)}
                 </span>
               ) : null}
+            </>
+          }
+        />
+      </div>
+    </ThreadDetailsSection>
+  );
+}
+
+export function ThreadDetailsTokens({ totals }: { readonly totals: ThreadTokenTotals }) {
+  const gt = useGT();
+  const locale = useLocale();
+  const total = totals.mainTokens + totals.otherTokens;
+  return (
+    <ThreadDetailsSection
+      headingId="thread-details-tokens-heading"
+      title={gt`Total tokens`}
+      showHeading={false}
+      data-thread-details-compact-rows
+    >
+      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
+        <UsageRow
+          label={gt({ context: "thread details row label: total tokens processed" })`Tokens`}
+          fill={null}
+          tone={null}
+          muted
+          value={formatContextWindowTokens(total)}
+          tooltip={
+            <>
+              <span className="text-foreground">
+                {gt`${{ total: total.toLocaleString(locale) }} tokens processed in this chat`}
+              </span>
+              <span className="text-muted-foreground">
+                {gt`This agent: ${{ tokens: totals.mainTokens.toLocaleString(locale) }}`}
+              </span>
+              <span className="text-muted-foreground">
+                {gt`Subagents and compaction: ${{ tokens: totals.otherTokens.toLocaleString(locale) }}`}
+              </span>
             </>
           }
         />
