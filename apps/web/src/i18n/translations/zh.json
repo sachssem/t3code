@@ -4135,6 +4135,8 @@
   "45cf8a09ce8995f8": "失败",
   "7db3cecba8568144": "已取消",
   "0c5771889f55c1fe": "已中断",
+  "11a5a798041da0a8": "{tokens} tokens",
+  "fef09113b4b0ddef": "{tokens} tokens · {toolUses} tool calls",
   "ac7416afe98ba5f8": "终端片段，{label}",
   "bf04d61dc50685dc": "第 {lineStart} 行",
   "000e3bef072f07c8": "第 {lineStart}–{lineEnd} 行",

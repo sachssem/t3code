@@ -4131,6 +4131,8 @@
   "45cf8a09ce8995f8": "en échec",
   "7db3cecba8568144": "annulé",
   "0c5771889f55c1fe": "interrompu",
+  "11a5a798041da0a8": "{tokens} tokens",
+  "fef09113b4b0ddef": "{tokens} tokens · {toolUses} tool calls",
   "ac7416afe98ba5f8": "Extrait du terminal, {label}",
   "bf04d61dc50685dc": "Ligne {lineStart}",
   "000e3bef072f07c8": "Lignes {lineStart}–{lineEnd}",

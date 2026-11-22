@@ -64,6 +64,7 @@ import {
   type SDKMessage,
   type SDKRateLimitInfo,
   type SDKResultMessage,
+  type SDKTaskProgressMessage,
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import type {
@@ -120,6 +121,7 @@ import {
   type OrchestrationV2UserInputQuestion,
   type OrchestrationV2Subagent,
   type OrchestrationV2AppThread,
+  type OrchestrationV2SubagentUsage,
   type OrchestrationV2SubagentWorkflow,
   type OrchestrationV2WorkflowRunHandles,
   type OrchestrationV2TurnItem,
@@ -383,6 +385,19 @@ function mergeClaudeStreamUsage(
       optionalClaudeUsageTokenCount(delta.output_tokens) ??
       optionalClaudeUsageTokenCount(current.output_tokens) ??
       0,
+  };
+}
+
+function claudeSubagentUsage(
+  usage: SDKTaskProgressMessage["usage"] | undefined,
+): OrchestrationV2SubagentUsage | undefined {
+  if (usage === undefined) return undefined;
+  const counts = [usage.total_tokens, usage.tool_uses, usage.duration_ms];
+  if (!counts.every((count) => Number.isFinite(count) && count >= 0)) return undefined;
+  return {
+    totalTokens: Math.floor(usage.total_tokens),
+    toolUses: Math.floor(usage.tool_uses),
+    durationMs: Math.floor(usage.duration_ms),
   };
 }
 export const CLAUDE_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(CLAUDE_PROVIDER);
@@ -8674,6 +8689,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           readonly owner?: ActiveClaudeSubagent;
           readonly nativeTaskType?: string;
           readonly progress?: string;
+          readonly usage?: SDKTaskProgressMessage["usage"] | undefined;
           readonly workflowFrame?: unknown;
           readonly workflowName?: string;
           readonly workflowRunHandles?: OrchestrationV2WorkflowRunHandles;
@@ -8751,9 +8767,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             existingSubagent === undefined
               ? undefined
               : isReopen
-                ? (({ progress: _staleProgress, ...rest }) => ({ ...rest, result: null }))(
-                    existingSubagent.task,
-                  )
+                ? (({ progress: _staleProgress, usage: _staleUsage, ...rest }) => ({
+                    ...rest,
+                    result: null,
+                  }))(existingSubagent.task)
                 : existingSubagent.task;
           const workflow = mergeClaudeWorkflowProgress({
             previous: priorTask?.workflow,
@@ -8787,6 +8804,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const model = input.model ?? priorTask?.model ?? null;
           const movesToCurrentRun =
             input.reopen === true && input.status === "running" && existingSubagent !== undefined;
+          const usage = claudeSubagentUsage(input.usage);
           const task = {
             ...(priorTask ?? {
               id: nodeId,
@@ -8826,6 +8844,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 }
               : {}),
             ...(input.progress === undefined ? {} : { progress: input.progress }),
+            ...(usage === undefined ? {} : { usage }),
             ...(workflowWithThreads === undefined ? {} : { workflow: workflowWithThreads }),
             ...(input.result === undefined ? {} : { result: input.result }),
             ...(isReopen ? { startedAt: now } : {}),
@@ -10666,7 +10685,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   : "failed",
               ...(completion === undefined
                 ? {}
-                : { workflowFrame: completion, result: completion.summary }),
+                : {
+                    workflowFrame: completion,
+                    result: completion.summary,
+                    usage: completion.usage,
+                  }),
               processExited: true,
               onlyIfRunningInRun: subagent.task.runId,
             });
@@ -10767,6 +10790,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           if (workflow === undefined) return;
           const now = yield* DateTime.now;
           const progress = text(message.description);
+          const usage = claudeSubagentUsage(message.usage);
           const workflowWithThreads = withWorkflowMemberThreadIds(
             workflow,
             registered.childThreadId,
@@ -10774,6 +10798,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const task = {
             ...registered.task,
             ...(progress === undefined ? {} : { progress }),
+            ...(usage === undefined ? {} : { usage }),
             workflow: workflowWithThreads,
             updatedAt: now,
           } satisfies OrchestrationV2Subagent;
@@ -11623,6 +11648,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   context: settled,
                   taskId: message.task_id,
                   ...(message.tool_use_id === undefined ? {} : { toolUseId: message.tool_use_id }),
+                  usage: message.usage,
                   workflowFrame: message,
                   nativeOutcome: message,
                   result: message.summary,
@@ -12471,6 +12497,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 taskId: message.task_id,
                 ...(message.tool_use_id === undefined ? {} : { toolUseId: message.tool_use_id }),
                 ...(progress.length === 0 ? {} : { progress }),
+                usage: message.usage,
                 workflowFrame: message,
                 status: "running",
               });
@@ -12559,6 +12586,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 context,
                 taskId: message.task_id,
                 ...(message.tool_use_id === undefined ? {} : { toolUseId: message.tool_use_id }),
+                usage: message.usage,
                 workflowFrame: message,
                 nativeOutcome: message,
                 ...(result === undefined ? {} : { result }),

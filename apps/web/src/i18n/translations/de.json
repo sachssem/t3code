@@ -4134,6 +4134,8 @@
   "45cf8a09ce8995f8": "fehlgeschlagen",
   "7db3cecba8568144": "abgebrochen",
   "0c5771889f55c1fe": "unterbrochen",
+  "11a5a798041da0a8": "{tokens} Tokens",
+  "fef09113b4b0ddef": "{tokens} Tokens · {toolUses} Tool-Aufrufe",
   "ac7416afe98ba5f8": "Terminal-Auszug, {label}",
   "bf04d61dc50685dc": "Zeile {lineStart}",
   "000e3bef072f07c8": "Zeilen {lineStart}–{lineEnd}",
