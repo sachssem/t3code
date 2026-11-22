@@ -4022,12 +4022,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </ComposerBanner.Attachment>
           ) : null}
         </ComposerBanner.Column>
-        <ComposerStashBadge
-          count={stashQueue.length}
-          menuOpen={isStashMenuOpen}
-          pulseKey={stashPulseKey}
-          onToggleMenu={toggleStashMenuStable}
-        />
+        <div data-composer-stash-slot className="ml-auto min-w-0 max-w-full flex-none empty:hidden">
+          <ComposerStashBadge
+            count={stashQueue.length}
+            menuOpen={isStashMenuOpen}
+            pulseKey={stashPulseKey}
+            onToggleMenu={toggleStashMenuStable}
+          />
+        </div>
       </ComposerBanner.Dock>
       {showComposerAttachAction ? (
         <ComposerAttachInput

@@ -1,4 +1,12 @@
-import { memo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type KeyboardEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { useGT } from "gt-react";
 import {
@@ -15,6 +23,7 @@ import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
 import { resolveExternalWebLinkHost } from "./externalLinkContextMenu";
 import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { OpenMediaLink } from "../media/OpenMediaLink";
 import { MediaActions, type MediaActionSource, useMediaActions } from "../media/MediaActions";
 import type { AttachPreviewFile } from "../media/mediaContent";
@@ -38,6 +47,7 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerThreadOverlay } from "./threadOverlayRetention";
+import { observeResize } from "~/lib/observeResize";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -127,6 +137,108 @@ function ExpandedVideo({ item }: { readonly item: ExpandedImageItem }) {
   );
 }
 
+const COMPOSER_FORM_SELECTOR = '[data-chat-composer-form="true"]';
+const STASH_SLOT = "[data-composer-stash-slot]";
+const SIDEBAR = '[data-app-sidebar][data-slot="sidebar-container"]';
+const COMPOSER_INTERACTION_SELECTOR = `${COMPOSER_FORM_SELECTOR},${STASH_SLOT},[data-chat-composer-floating-layer="true"],[data-composer-drawer-layer="true"]`;
+const MIN_IMAGE_HEIGHT = 320;
+const VIEWER_VERTICAL_PADDING = 160;
+
+function roundedCutout(rect: DOMRect, radius: number, bottom = rect.bottom, roundBottom = true) {
+  const { left, right, top } = rect;
+  const r = Math.min(radius, rect.width / 2, (bottom - top) / (roundBottom ? 2 : 1));
+  const b = roundBottom ? r : 0;
+  return [
+    `M${left + r} ${top} H${right - r} a${r} ${r} 0 0 1 ${r} ${r}`,
+    `V${bottom - b} a${b} ${b} 0 0 1 ${-b} ${b}`,
+    `H${left + b} a${b} ${b} 0 0 1 ${-b} ${-b}`,
+    `V${top + r} a${r} ${r} 0 0 1 ${r} ${-r} Z`,
+  ].join(" ");
+}
+
+function readComposerCutout(form: HTMLElement) {
+  const surface = form.querySelector("[data-chat-composer-main-surface]") ?? form;
+  const rect = surface.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const badge = form.querySelector("[data-composer-shoulder-tab]");
+  const badgeRect = badge?.getBoundingClientRect();
+  const top = badgeRect?.height ? Math.min(badgeRect.top, rect.top) : rect.top;
+
+  const sidebar = form.closest('[data-slot="sidebar-wrapper"]')?.querySelector(SIDEBAR);
+  const left = Math.max(0, sidebar?.getBoundingClientRect().right ?? 0);
+  let path = `M${left} 0 H${window.innerWidth} V${window.innerHeight} H${left} Z `;
+  path += roundedCutout(rect, parseFloat(getComputedStyle(surface).borderTopLeftRadius));
+  if (badge && badgeRect && top < rect.top) {
+    // The badge paints its corners on ::before and tucks its square bottom under the composer.
+    // Stop at their seam so the overlapping parts do not cancel under evenodd.
+    const radius = parseFloat(getComputedStyle(badge, "::before").borderTopLeftRadius);
+    path += roundedCutout(badgeRect, radius, Math.min(badgeRect.bottom, rect.top), false);
+  }
+  return { clipPath: `path(evenodd, "${path}")`, left, inset: window.innerHeight - top };
+}
+
+function useComposerCutout(composerFocusRef: { current: HTMLElement | null }) {
+  const [opening] = useState(() => {
+    for (const form of document.querySelectorAll<HTMLElement>(COMPOSER_FORM_SELECTOR)) {
+      if (!form.getClientRects().length) continue;
+      if (form.closest("[data-chat-composer-centered]")) continue;
+      const cutout = readComposerCutout(form);
+      if (!cutout) continue;
+      const availableHeight = window.innerHeight - cutout.inset;
+      if (availableHeight - VIEWER_VERTICAL_PADDING < MIN_IMAGE_HEIGHT) continue;
+      const editor = form.querySelector(".composer-tiptap");
+      return { form, cutout, editorHeight: editor?.getBoundingClientRect().height };
+    }
+    return null;
+  });
+  const [cutout, setCutout] = useState(opening?.cutout ?? null);
+  const free = cutout !== null;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the editor's opening height bounds its growth while the preview leaves it accessible
+  useLayoutEffect(() => {
+    if (!free || !opening) return;
+    const { style } = opening.form;
+    if (opening.editorHeight !== undefined) {
+      style.setProperty("--preview-editor-max-height", `calc(${opening.editorHeight}px + 2lh)`);
+    }
+    document.body.setAttribute("data-preview-composer-free", "");
+    return () => {
+      document.body.removeAttribute("data-preview-composer-free");
+      style.removeProperty("--preview-editor-max-height");
+    };
+  }, [free, opening]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follow the live composer and stash geometry and remember where the user typed
+  useLayoutEffect(() => {
+    if (!opening) return;
+    const { form } = opening;
+    const update = () => {
+      const next = readComposerCutout(form);
+      setCutout((current) => (current?.clipPath === next?.clipPath ? current : next));
+    };
+    const stopObserving = observeResize(
+      [form, form.closest(".chat-composer-lane"), form.querySelector(STASH_SLOT)].filter(
+        (element): element is Element => element !== null,
+      ),
+      update,
+    );
+    const trackFocus = (event: FocusEvent) => {
+      const target = event.target;
+      composerFocusRef.current =
+        target instanceof HTMLElement && form.contains(target) ? target : null;
+    };
+    window.addEventListener("resize", update);
+    document.addEventListener("focusin", trackFocus);
+    return () => {
+      stopObserving();
+      window.removeEventListener("resize", update);
+      document.removeEventListener("focusin", trackFocus);
+    };
+  }, [opening, composerFocusRef]);
+  // Base UI expects modal to stay fixed while the dialog is mounted.
+  return { cutout, modal: opening === null };
+}
+
 export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   preview,
   onClose,
@@ -146,6 +258,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // A saved edit replaces the draft's bytes; show them here without reopening the preview.
   const [editedImages, setEditedImages] = useState<Readonly<Record<number, EditedImage>>>({});
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const composerFocusRef = useRef<HTMLElement | null>(null);
   const [returnFocus] = useState(() => {
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return { target, focusVisible: target?.matches(":focus-visible") ?? false };
@@ -153,14 +266,22 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // The host unmounts the dialog outright, so Base UI never runs finalFocus. Without
   // this, focus stays on the removed dialog, and the composer that owned the opener
   // reads that as a blur and rests. Preserve mouse focus when Escape closes it.
-  const close = () => {
+  const close = useStableCallback(() => {
     flushSync(onClose);
+    // Typing under the image moved focus into the composer; it goes back there, since the
+    // closing click on the backdrop has already blurred it.
+    const typedIn = composerFocusRef.current;
+    if (typedIn?.isConnected) {
+      typedIn.focus({ preventScroll: true });
+      return;
+    }
     const { target, focusVisible } = returnFocus;
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
-  };
+  });
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   // Only a press that starts and ends on the empty area closes; a drag across it does not.
   const emptyAreaPressRef = useRef(false);
+  const { cutout, modal } = useComposerCutout(composerFocusRef);
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
@@ -261,8 +382,19 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   return (
     <Dialog
       open
+      modal={modal}
       onOpenChange={(open, eventDetails) => {
         if (open) return;
+        if (
+          cutout &&
+          eventDetails.reason !== "escape-key" &&
+          eventDetails.event.target instanceof Element &&
+          (eventDetails.event.target.closest(COMPOSER_INTERACTION_SELECTOR) ||
+            (cutout.left > 0 && eventDetails.event.target.closest(SIDEBAR)))
+        ) {
+          eventDetails.cancel();
+          return;
+        }
         // Escape belongs to an open context menu first.
         if (eventDetails.reason === "escape-key" && isContextMenuOpen()) {
           eventDetails.cancel();
@@ -283,7 +415,20 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         mediaControlsPlacement="inside"
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
+        backdropStyle={
+          cutout ? { clipPath: cutout.clipPath, transitionProperty: "opacity" } : undefined
+        }
+        viewportStyle={
+          cutout
+            ? ({
+                left: cutout.left,
+                bottom: cutout.inset,
+                "--media-left-inset": `${cutout.left}px`,
+                "--media-bottom-inset": `${cutout.inset}px`,
+              } as CSSProperties)
+            : undefined
+        }
+        className="row-start-1 h-full max-h-[92vh] w-(--preview-width) max-w-(--preview-width) items-center justify-center overflow-visible [--preview-width:calc((100vw-var(--media-left-inset,0px))*0.92)] [--media-width:var(--preview-width)] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px)-var(--media-bottom-inset,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-var(--media-bottom-inset,0px)-160px))] sm:[--media-width:calc(var(--preview-width)-96px)]"
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
@@ -374,6 +519,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                     />
                   ) : undefined
                 }
+                bottomInset={cutout?.inset ?? 0}
+                leftInset={cutout?.left ?? 0}
               />
             )}
             <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">

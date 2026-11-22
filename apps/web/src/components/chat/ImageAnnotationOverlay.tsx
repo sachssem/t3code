@@ -364,6 +364,11 @@ export function ImageAnnotationOverlay({
 
   const handleKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (
+      !(event.target instanceof Node) ||
+      !doneButtonRef.current?.closest('[data-slot="dialog-popup"]')?.contains(event.target)
+    )
+      return;
     if (event.key === "Escape" && labelDraft && !isContextMenuOpen()) {
       event.preventDefault();
       event.stopPropagation();

@@ -115,6 +115,8 @@ function DialogPopup({
   bottomStickOnMobile = true,
   variant = "default",
   mediaControlsPlacement = "outside",
+  backdropStyle,
+  viewportStyle,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
@@ -122,6 +124,8 @@ function DialogPopup({
   bottomStickOnMobile?: boolean;
   variant?: "default" | "media";
   mediaControlsPlacement?: "inside" | "outside";
+  backdropStyle?: CSSProperties | undefined;
+  viewportStyle?: CSSProperties | undefined;
 }) {
   const gt = useGT();
   const { popupRef, initialFocus } = useDialogActionInitialFocus();
@@ -159,7 +163,11 @@ function DialogPopup({
   return (
     <DialogPortal>
       {/* Media opens from inside other overlays (a composer chip, a popover), so it sits above them. */}
-      <DialogBackdrop className={variant === "media" ? "z-[60]" : undefined} variant={variant} />
+      <DialogBackdrop
+        className={variant === "media" ? "z-[60]" : undefined}
+        variant={variant}
+        style={backdropStyle}
+      />
       <DialogViewport
         className={cn(
           bottomStickOnMobile && "max-sm:grid-rows-[1fr_auto] max-sm:p-0 max-sm:pt-12",
@@ -171,8 +179,11 @@ function DialogPopup({
         )}
         style={
           variant === "media"
-            ? ({ "--media-dialog-titlebar-height": `${nativeTitlebarHeight}px` } as CSSProperties)
-            : undefined
+            ? ({
+                "--media-dialog-titlebar-height": `${nativeTitlebarHeight}px`,
+                ...viewportStyle,
+              } as CSSProperties)
+            : viewportStyle
         }
       >
         {popup}

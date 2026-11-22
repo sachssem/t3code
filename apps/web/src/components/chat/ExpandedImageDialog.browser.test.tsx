@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
@@ -5,7 +6,64 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { ExpandedImageDialog } from "./ExpandedImageDialog";
 
+const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+function ImagePreviewOpener() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open preview
+      </button>
+      {open ? (
+        <ExpandedImageDialog
+          preview={{ images: [{ src: PIXEL, name: "shot.png" }], index: 0 }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 describe("ExpandedImageDialog", () => {
+  it.each([
+    {
+      layout: "the composer is centered",
+      height: 1200,
+      overlay: "fixed inset-0 flex items-center",
+      centered: true,
+    },
+    {
+      layout: "space above the composer is limited",
+      height: 460,
+      overlay: "fixed inset-x-0 bottom-0",
+      centered: false,
+    },
+  ])("uses the full viewport when $layout", async ({ height, overlay, centered }) => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1000, height);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    await using screen = await render(
+      <div data-chat-composer-centered={centered ? "" : undefined} className={overlay}>
+        <form data-chat-composer-form="true" className="h-20 w-full">
+          <ImagePreviewOpener />
+        </form>
+      </div>,
+      // The opener renders no links and reads no route.
+      { router: false },
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Open preview" }));
+    const close = page.getByRole("button", { name: "Close image preview" });
+    await expect.element(close).toBeVisible();
+    await vi.waitFor(() => {
+      const previewViewport = close.element().closest('[data-slot="dialog-viewport"]');
+      expect(previewViewport?.getBoundingClientRect().bottom).toBe(height);
+    });
+  });
+
   it("Enter saves after using the canvas following a toolbar click", async () => {
     const canvas = document.createElement("canvas");
     canvas.width = 64;
@@ -14,7 +72,7 @@ describe("ExpandedImageDialog", () => {
     const file = new File([await (await fetch(src)).blob()], "shot.png", { type: "image/png" });
     const save = vi.fn(async (saved: File) => ({ src, file: saved }));
     const edit = { file, name: "shot.png", mimeType: "image/png", save };
-    await using screen = await render(
+    await using _screen = await render(
       <ExpandedImageDialog
         preview={{ images: [{ src, name: "shot.png", mimeType: "image/png", edit }], index: 0 }}
         onClose={vi.fn()}
@@ -23,8 +81,8 @@ describe("ExpandedImageDialog", () => {
       { router: false },
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
-    const overlay = screen.getByRole("img", { name: "Draw on shot.png" });
+    await userEvent.click(page.getByRole("button", { name: "Draw on image" }));
+    const overlay = page.getByRole("img", { name: "Draw on shot.png" });
     await expect.element(overlay).toBeVisible();
     const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
     const mouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
@@ -45,8 +103,8 @@ describe("ExpandedImageDialog", () => {
       await mouse("mouseReleased", box.left + 40, box.top + yOffset);
       await vi.waitFor(() => expect(strokeCount()).toBe(before + 1));
     };
-    const erase = screen.getByRole("button", { name: "Erase a stroke (E)" });
-    const done = screen.getByRole("button", { name: "Done" });
+    const erase = page.getByRole("button", { name: "Erase a stroke (E)" });
+    const done = page.getByRole("button", { name: "Done" });
 
     for (const yOffset of [12, 36]) await drawStroke(yOffset);
 
@@ -79,7 +137,7 @@ describe("ExpandedImageDialog", () => {
       savedFile = saved;
       return { src, file: saved };
     });
-    await using screen = await render(
+    await using _screen = await render(
       <ExpandedImageDialog
         preview={{
           images: [
@@ -98,9 +156,9 @@ describe("ExpandedImageDialog", () => {
       { router: false },
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Draw on image" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add a text label (T)" }));
-    const overlay = screen.getByRole("img", { name: "Draw on shot.png" });
+    await userEvent.click(page.getByRole("button", { name: "Draw on image" }));
+    await userEvent.click(page.getByRole("button", { name: "Add a text label (T)" }));
+    const overlay = page.getByRole("img", { name: "Draw on shot.png" });
     await expect.element(overlay).toBeVisible();
     const box = overlay.element().getBoundingClientRect();
     const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
@@ -121,9 +179,9 @@ describe("ExpandedImageDialog", () => {
       clickCount: 1,
     });
 
-    const input = screen.getByRole("textbox", { name: "Text label" });
+    const input = page.getByRole("textbox", { name: "Text label" });
     await userEvent.type(input, "Bug");
-    await userEvent.click(screen.getByRole("radio", { name: "Red" }));
+    await userEvent.click(page.getByRole("radio", { name: "Red" }));
     await userEvent.type(input, " here");
     await vi.waitFor(() => {
       const label = overlay.element().querySelector("text");
@@ -132,7 +190,7 @@ describe("ExpandedImageDialog", () => {
       expect(label?.getAttribute("stroke")).toBe("rgba(0,0,0,0.6)");
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await userEvent.click(page.getByRole("button", { name: "Done" }));
     await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
     if (!savedFile) throw new Error("Expected flattened image file");
 

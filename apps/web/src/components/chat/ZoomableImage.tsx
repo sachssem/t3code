@@ -57,8 +57,13 @@ export function ZoomableImage({
   mimeType,
   onError,
   overlay,
+  bottomInset = 0,
+  leftInset = 0,
   ref,
 }: {
+  /** Height at the bottom of the window the viewer leaves free. */
+  bottomInset?: number;
+  leftInset?: number;
   src: string;
   name: string;
   mimeType?: string | undefined;
@@ -88,16 +93,18 @@ export function ZoomableImage({
   } | null>(null);
   const suppressClickRef = useRef(false);
   const [dragging, setDragging] = useState(false);
-  // In short windows, move the image down to make room for the toolbar without shrinking it as much.
+  // Composer growth changes the fit without resetting the zoom.
+  const heightAboveComposer = viewerSize.height - bottomInset;
   const toolbarSpace = overlay && viewerSize.width < 768 ? 128 : 0;
-  const availableHeight = viewerSize.height - 160 - toolbarSpace;
+  const availableHeight = heightAboveComposer - 160 - toolbarSpace;
   const toolbarOffset = Math.min(toolbarSpace, Math.max(0, 100 - availableHeight));
-  const fittedHeight = Math.min(viewerSize.height * 0.86, availableHeight + toolbarOffset);
+  const fittedHeight = Math.min(heightAboveComposer * 0.86, availableHeight + toolbarOffset);
   const maxHeight = Math.max(1, fittedHeight);
   // A vector scales without loss, and an SVG without width and height reports a tiny default size.
   const fit = Math.min(
     mimeType === "image/svg+xml" ? Infinity : 1,
-    (viewerSize.width * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) / (naturalSize.width || 1),
+    ((viewerSize.width - leftInset) * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) /
+      (naturalSize.width || 1),
     maxHeight / (naturalSize.height || 1),
   );
   const width = naturalSize.width * fit * zoom;
