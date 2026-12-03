@@ -86,6 +86,12 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 `evals/` checks how real models behave with T3 Code's model-facing text: agent instructions, MCP tool descriptions and schemas, and generated titles. Before changing that text, read [evals/README.md](evals/README.md) and run the evals it names. When fixing a model behavior bug, add a case that fails before the fix.
 
+## Fork mods
+
+- On a `mods/<version>` branch you work on the developer's fork (remote `fork`, sachssem/t3code). Never push to `origin` or open upstream PRs unless asked.
+- Commit and push to `fork` on your own once a change is verified, at the latest right after a DMG build. No need to ask first.
+- A correction to work that is already committed goes into that commit: `git commit --amend` for the last commit, otherwise `git commit --fixup <sha>` and `git rebase --autosquash`. Then push with `git push --force-with-lease fork mods/<version>`.
+
 ## Pull requests
 
 - Never make a PR unless the developer explicitly asks you to do so.
