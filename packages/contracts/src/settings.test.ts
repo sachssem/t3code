@@ -79,6 +79,26 @@ describe("storage cleanup settings", () => {
   });
 });
 
+describe("ServerSettings.sidebarProjectSets", () => {
+  it("defaults to none and drops a bad hand-edited entry without resetting the rest", () => {
+    expect(decodeServerSettings({}).sidebarProjectSets).toEqual([]);
+    expect(
+      decodeServerSettings({
+        sidebarProjectSets: [
+          { name: "PP", projectKeys: ["github.com/acme/app"], color: "emerald" },
+          { name: "", projectKeys: [] },
+          { name: "Bad color", projectKeys: [], color: "chartreuse" },
+          "stray",
+          { name: "Setup", projectKeys: ["env:/Users/me/setup"] },
+        ],
+      }).sidebarProjectSets,
+    ).toEqual([
+      { name: "PP", projectKeys: ["github.com/acme/app"], color: "emerald" },
+      { name: "Setup", projectKeys: ["env:/Users/me/setup"] },
+    ]);
+  });
+});
+
 describe("ServerSettings secret providers", () => {
   it("stores a provider environment secret reference in a layout older builds still decode", () => {
     const providerInstances = (secret: unknown) => ({

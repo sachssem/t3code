@@ -5,8 +5,10 @@ import {
   type ResolvedKeybindingRule,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   type ResolvedKeybindingsConfig,
+  SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS,
   THREAD_JUMP_KEYBINDING_COMMANDS,
   type ModelPickerJumpKeybindingCommand,
+  type SidebarProjectSetKeybindingCommand,
   type ThreadJumpKeybindingCommand,
 } from "@t3tools/contracts";
 import {
@@ -314,6 +316,15 @@ export function threadJumpCommandForIndex(index: number): ThreadJumpKeybindingCo
 
 export function threadJumpIndexFromCommand(command: string): number | null {
   const index = THREAD_JUMP_KEYBINDING_COMMANDS.indexOf(command as ThreadJumpKeybindingCommand);
+  return index === -1 ? null : index;
+}
+
+/** The set index a project set command picks, `"all"` for the clear command. */
+export function projectSetIndexFromCommand(command: string | null): number | "all" | null {
+  if (command === "sidebar.projectSet.all") return "all";
+  const index = SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS.indexOf(
+    command as SidebarProjectSetKeybindingCommand,
+  );
   return index === -1 ? null : index;
 }
 

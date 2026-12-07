@@ -70,6 +70,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS,
   type ContextMenuSource,
   type ScopedThreadRef,
   type ThreadId,
@@ -77,6 +78,7 @@ import {
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
 import {
+  BookmarkPlusIcon,
   CheckIcon,
   ChevronDownIcon,
   FolderIcon,
@@ -105,6 +107,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { isElectron } from "../env";
 import {
+  projectSetIndexFromCommand,
   resolveShortcutCommand,
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -148,7 +151,11 @@ import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
-import { useClientSettings } from "../hooks/useSettings";
+import {
+  useClientSettings,
+  usePrimarySettings,
+  useUpdatePrimarySettings,
+} from "../hooks/useSettings";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
@@ -208,6 +215,7 @@ import {
   buildBulkUnpinContextMenuItem,
   deleteSelectedThreadEntries,
   ADD_PROJECT_SCOPE_ITEM_VALUE,
+  SAVE_PROJECT_SET_SCOPE_ITEM_VALUE,
   filterSidebarProjectScopeItems,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
@@ -295,6 +303,9 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
+import { SidebarProjectSetChips } from "./sidebar/SidebarProjectSetChips";
+import { SaveProjectSetDialog } from "./sidebar/SaveProjectSetDialog";
+import { buildSidebarProjectSetChips } from "./sidebar/projectSets.logic";
 import {
   SidebarProjectFolderHeader,
   sidebarFolderRowId,
@@ -893,6 +904,7 @@ function useSidebarLookups() {
   );
   const projectScopeItems = [
     { value: ADD_PROJECT_SCOPE_ITEM_VALUE, label: gt`Add project` },
+    { value: SAVE_PROJECT_SET_SCOPE_ITEM_VALUE, label: gt`Save selection as group…` },
     { value: "all", label: gt`All projects` },
     ...pickableProjectGroups(projectGroups).map((project) => ({
       value: project.projectKey,
@@ -1086,6 +1098,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     { open: false, query: "" },
   );
   const projectScopeFilter = useComboboxFilter();
+  const projectSets = usePrimarySettings((settings) => settings.sidebarProjectSets);
+  const updatePrimarySettings = useUpdatePrimarySettings();
+  const [savingProjectSetKeys, setSavingProjectSetKeys] = useState<readonly string[] | null>(null);
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
   // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
@@ -1469,6 +1484,37 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
   });
+  const projectSetChips = boringSidebarEnabled
+    ? []
+    : buildSidebarProjectSetChips({
+        sets: projectSets,
+        groups: projectGroups,
+        settings: projectGroupingSettings,
+        canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
+        scopeKeys: projectScopeKeys,
+        threads: listedThreads,
+        delegatedUnderParent,
+      });
+  // Picking the active set again, or "All", clears the filter. False when no such set exists.
+  const selectProjectSet = (index: number | "all") => {
+    if (projectSetChips.length === 0) return false;
+    if (index === "all") {
+      setProjectScopeKeys([]);
+      return true;
+    }
+    const chip = projectSetChips[index];
+    if (!chip) return false;
+    setProjectScopeKeys(chip.active ? [] : chip.scopeKeys);
+    return true;
+  };
+  const selectProjectSetStable = useStableCallback(selectProjectSet);
+  const saveProjectSet = (name: string) => {
+    if (savingProjectSetKeys === null) return;
+    updatePrimarySettings({
+      sidebarProjectSets: [...projectSets, { name, projectKeys: [...savingProjectSetKeys] }],
+    });
+    setSavingProjectSetKeys(null);
+  };
 
   // Ranked across environments as the palette ranks them, so one
   // environment's list does not sit above another's better matches; rows
@@ -3192,6 +3238,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       // Traversal runs before a focused editor can consume the key. Jumps wait for the
       // bubble phase, because focused widgets (the SSH host suggestions) claim them.
       const traversalDirection = capture ? threadTraversalDirectionFromCommand(command) : null;
+      const projectSetIndex = capture ? null : projectSetIndexFromCommand(command);
+      if (projectSetIndex !== null) {
+        if (!selectProjectSetStable(projectSetIndex)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const jumpIndex = capture ? null : threadJumpIndexFromCommand(command ?? "");
       if (traversalDirection === null && jumpIndex === null) return;
       if (blockConfirmationShortcut(event)) return;
@@ -3224,6 +3277,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     orderedRowKeys,
     routeRowKey,
     routeThreadRef,
+    selectProjectSetStable,
     threadByKey,
   ]);
 
@@ -3314,6 +3368,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     if (item.value === ADD_PROJECT_SCOPE_ITEM_VALUE) {
                       dispatchProjectScopeMenu({ type: "open-changed", open: false });
                       openAddProjectCommandPalette();
+                    } else if (item.value === SAVE_PROJECT_SET_SCOPE_ITEM_VALUE) {
+                      // Keyboard selection can reach the disabled row; keep the menu open as if it were inert.
+                      if (projectScopeKeys.length === 0) {
+                        eventDetails.cancel();
+                        return;
+                      }
+                      dispatchProjectScopeMenu({ type: "open-changed", open: false });
+                      setSavingProjectSetKeys(projectScopeKeys);
                     } else if (item.value === "all") {
                       setProjectScopeKeys([]);
                     } else if (
@@ -3437,6 +3499,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     </ComboboxEmpty>
                     <ComboboxList aria-multiselectable>
                       {(item: (typeof projectScopeItems)[number]) => {
+                        if (item.value === SAVE_PROJECT_SET_SCOPE_ITEM_VALUE) {
+                          return (
+                            <ComboboxItem
+                              key={item.value}
+                              hideIndicator
+                              value={item}
+                              disabled={projectScopeKeys.length === 0}
+                            >
+                              <BookmarkPlusIcon className="size-4 shrink-0" />
+                              <span className="min-w-0 truncate text-sm">{item.label}</span>
+                              {/* Keeps the action as tall as the project rows. */}
+                              <span className="ml-auto size-7 shrink-0 sm:size-6" />
+                            </ComboboxItem>
+                          );
+                        }
                         if (item.value === ADD_PROJECT_SCOPE_ITEM_VALUE) {
                           return (
                             <ComboboxItem key={item.value} hideIndicator value={item}>
@@ -3845,6 +3922,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
                     ];
+                    if (projectSetChips.length > 0) {
+                      items.push(
+                        <SidebarProjectSetChips
+                          key="project-sets"
+                          chips={projectSetChips}
+                          allActive={projectScopeKeys.length === 0}
+                          allShortcutLabel={
+                            shortcutLabelForCommand(keybindings, "sidebar.projectSet.all") ?? null
+                          }
+                          shortcutLabelAt={(index) => {
+                            const command = SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS[index];
+                            return command
+                              ? (shortcutLabelForCommand(keybindings, command) ?? null)
+                              : null;
+                          }}
+                          onSelect={(index) => selectProjectSet(index ?? "all")}
+                        />,
+                      );
+                    }
                     for (const item of sidebarListItems) {
                       if (item.kind === "thread") {
                         // Folders draw active rows in their own place below.
@@ -4059,6 +4155,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      <SaveProjectSetDialog
+        open={savingProjectSetKeys !== null}
+        onOpenChange={(open) => {
+          if (!open) setSavingProjectSetKeys(null);
+        }}
+        onSave={saveProjectSet}
+      />
       <SidebarChromeFooter />
     </SidebarFolderDrop>
   );

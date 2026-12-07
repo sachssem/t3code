@@ -34,6 +34,20 @@ export const MODEL_PICKER_JUMP_KEYBINDING_COMMANDS = [
 export type ModelPickerJumpKeybindingCommand =
   (typeof MODEL_PICKER_JUMP_KEYBINDING_COMMANDS)[number];
 
+export const SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS = [
+  "sidebar.projectSet.1",
+  "sidebar.projectSet.2",
+  "sidebar.projectSet.3",
+  "sidebar.projectSet.4",
+  "sidebar.projectSet.5",
+  "sidebar.projectSet.6",
+  "sidebar.projectSet.7",
+  "sidebar.projectSet.8",
+  "sidebar.projectSet.9",
+] as const;
+export type SidebarProjectSetKeybindingCommand =
+  (typeof SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS)[number];
+
 const THREAD_KEYBINDING_COMMANDS = [
   "thread.stop",
   "thread.steerQueuedMessage",
@@ -59,6 +73,8 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "workspace.focusNext",
   "workspace.focusPrevious",
   "sidebar.toggle",
+  ...SIDEBAR_PROJECT_SET_KEYBINDING_COMMANDS,
+  "sidebar.projectSet.all",
   "navigation.back",
   "navigation.forward",
   "terminal.toggle",

@@ -1030,6 +1030,7 @@ export function pullRequestMatchesSearchQuery(
 }
 
 export const ADD_PROJECT_SCOPE_ITEM_VALUE = "add-project";
+export const SAVE_PROJECT_SET_SCOPE_ITEM_VALUE = "save-project-set";
 
 export function filterSidebarProjectScopeItems<TItem extends { readonly value: string }>(input: {
   items: readonly TItem[];
@@ -1042,6 +1043,7 @@ export function filterSidebarProjectScopeItems<TItem extends { readonly value: s
     (item) =>
       item.value !== "all" &&
       item.value !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
+      item.value !== SAVE_PROJECT_SET_SCOPE_ITEM_VALUE &&
       input.matches(item, query),
   );
 }

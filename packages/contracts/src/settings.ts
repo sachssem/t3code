@@ -36,7 +36,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { ProjectScript, type ProjectMutation } from "./project.ts";
+import { ProjectIconColor, ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
@@ -144,6 +144,15 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
   { kind: "at", day: "tomorrow", time: "09:00" },
   { kind: "at", day: "monday", time: "09:00" },
 ];
+
+/** A named set of sidebar project keys, the same keys the sidebar's project filter stores. */
+export const SidebarProjectSet = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  projectKeys: Schema.Array(Schema.String),
+  color: Schema.optionalKey(ProjectIconColor),
+});
+export type SidebarProjectSet = typeof SidebarProjectSet.Type;
+const isSidebarProjectSet = Schema.is(SidebarProjectSet);
 
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
@@ -1609,6 +1618,17 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   hideTaggedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Sidebar chips that set the project filter. Bad entries drop alone, so a hand edit cannot reset settings. */
+  sidebarProjectSets: Schema.Array(Schema.Unknown).pipe(
+    Schema.decodeTo(
+      Schema.Array(SidebarProjectSet),
+      SchemaTransformation.transform<ReadonlyArray<SidebarProjectSet>, ReadonlyArray<unknown>>({
+        decode: (values) => values.filter(isSidebarProjectSet),
+        encode: (values) => values,
+      }),
+    ),
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   /** Beta: guest links for this machine's threads. Off refuses new links and pauses existing ones. */
   guestSharingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
@@ -2066,6 +2086,7 @@ export const ServerSettingsPatch = Schema.Struct({
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
+  sidebarProjectSets: Schema.optionalKey(Schema.Array(SidebarProjectSet)),
   guestSharingEnabled: Schema.optionalKey(Schema.Boolean),
   linkedEnvironmentsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
